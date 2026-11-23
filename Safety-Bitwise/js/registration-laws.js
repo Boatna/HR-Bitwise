@@ -1,5 +1,5 @@
 const CONFIG = {
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwaoVhuuQXzodU179I--3imlWi5VO5MhHElLmLxqfs8KzIeua6ynhI8h4vV5rec3Muz/exec",
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycby_MdTqD1Py_mqRED9jHDhHJXi2yuZvZUd4bC1HLEjFsoVpybs8qYyWxcuA4QV8ApP2/exec",
   SHEET: "Registration_Laws_and_Safety",
   TIMEOUT: 30000,
   RETRY: 3
@@ -93,8 +93,16 @@ function toISODateString(value) {
   if (!value && value !== 0) return null;
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    // รองรับรูปแบบ YYYY-MM-DD หรือ YYYY/MM/DD (รองรับทั้ง ค.ศ. และ พ.ศ.)
+    const ymd = trimmed.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+    if (ymd) {
+      let y = Number(ymd[1]);
+      if (y > 2400) y -= 543;
+      const m = String(Number(ymd[2])).padStart(2, '0');
+      const d = String(Number(ymd[3])).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    // รองรับรูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY (เช่น 25/03/2026 หรือ 25/03/2569)
     const dmy = trimmed.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
     if (dmy) {
       let y = Number(dmy[3]);
@@ -105,7 +113,8 @@ function toISODateString(value) {
     }
   }
   if (value instanceof Date && !isNaN(value)) {
-    const y = value.getFullYear();
+    let y = value.getFullYear();
+    if (y > 2400) y -= 543;
     const m = String(value.getMonth() + 1).padStart(2, '0');
     const d = String(value.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
@@ -114,7 +123,8 @@ function toISODateString(value) {
   if (!isNaN(num) && num > 1000) {
     const excelEpoch = Date.UTC(1899, 11, 30);
     const d = new Date(excelEpoch + num * 86400000);
-    const year  = d.getUTCFullYear();
+    let year  = d.getUTCFullYear();
+    if (year > 2400) year -= 543;
     const month = String(d.getUTCMonth() + 1).padStart(2, '0');
     const day   = String(d.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
@@ -323,7 +333,7 @@ function renderRegFormFields() {
     } else if (f.type === "date") {
       inputHtml = `<input id="rf_${f.key}" type="date">`;
     } else if (f.type === "textarea") {
-      inputHtml = `<textarea id="rf_${f.key}></textarea>`;
+      inputHtml = `<textarea id="rf_${f.key}"></textarea>`;
     } else if (f.type === "file") {
       inputHtml = `
         <input id="rf_${f.key}" type="file" accept="application/pdf">
@@ -765,7 +775,7 @@ function populateRegFilterOptions(rows) {
     const raw = (r["ลำดับ"] || "").toString().trim();
     if (raw && !seqMap.has(normSeq(raw))) seqMap.set(normSeq(raw), raw);
   });
-  const sequences = [...seqMap.values()].sort((a, b) => a.localeCompare(b));
+  const sequences = [...seqMap.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
   const setSelect = (id, options, currentVal) => {
     const sel = document.getElementById(id);
@@ -796,7 +806,7 @@ function groupRegRows(rows) {
     if (!map.has(key)) map.set(key, { seq: rawSeq, items: [] });
     map.get(key).items.push(r);
   });
-  return Array.from(map.values()).sort((a, b) => a.seq.localeCompare(b.seq));
+  return Array.from(map.values()).sort((a, b) => a.seq.localeCompare(b.seq, undefined, { numeric: true, sensitivity: 'base' }));
 }
 
 function getFilteredGroups() {

@@ -1,6 +1,6 @@
 // ============ Configuration ============
 const CONFIG = {
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwaoVhuuQXzodU179I--3imlWi5VO5MhHElLmLxqfs8KzIeua6ynhI8h4vV5rec3Muz/exec",
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycby_MdTqD1Py_mqRED9jHDhHJXi2yuZvZUd4bC1HLEjFsoVpybs8qYyWxcuA4QV8ApP2/exec",
   SHEETS: {
     KPI:          "KPI_Monthly",
     INSPECTION:   "Inspection",
@@ -34,8 +34,16 @@ function toISODateString(value) {
   if (!value && value !== 0) return null;
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    // รองรับรูปแบบ YYYY-MM-DD หรือ YYYY/MM/DD (รองรับทั้ง ค.ศ. และ พ.ศ.)
+    const ymd = trimmed.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+    if (ymd) {
+      let y = Number(ymd[1]);
+      if (y > 2400) y -= 543;
+      const m = String(Number(ymd[2])).padStart(2, '0');
+      const d = String(Number(ymd[3])).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    // รองรับรูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY (เช่น 25/03/2026 หรือ 25/03/2569)
     const dmy = trimmed.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
     if (dmy) {
       let y = Number(dmy[3]);
@@ -46,7 +54,8 @@ function toISODateString(value) {
     }
   }
   if (value instanceof Date && !isNaN(value)) {
-    const y = value.getFullYear();
+    let y = value.getFullYear();
+    if (y > 2400) y -= 543;
     const m = String(value.getMonth() + 1).padStart(2, '0');
     const d = String(value.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
@@ -55,7 +64,8 @@ function toISODateString(value) {
   if (!isNaN(num) && num > 1000) {
     const excelEpoch = Date.UTC(1899, 11, 30);
     const d = new Date(excelEpoch + num * 86400000);
-    const year  = d.getUTCFullYear();
+    let year  = d.getUTCFullYear();
+    if (year > 2400) year -= 543;
     const month = String(d.getUTCMonth() + 1).padStart(2, '0');
     const day   = String(d.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
@@ -690,15 +700,15 @@ async function loadKpi(preFetchedRows, preFetchedAccidentStats, preFetchedDaysAu
 
     const cards = [
       { label: "อุบัติเหตุทั้งหมด", value: latest.total_incidents,
-        target: `เป้าหมาย ≤ ${latest.target_incidents ?? "-"}`,
+        target: (latest.target_incidents !== undefined && latest.target_incidents !== null && latest.target_incidents !== "") ? `เป้าหมาย ≤ ${latest.target_incidents}` : "เป้าหมาย —",
         status: numStatus(latest.total_incidents, latest.target_incidents, "max"),
         icon: "⚠️", change: changeHTML(calcChange(latest.total_incidents, prev && prev.total_incidents), true) },
       { label: "อุบัติเหตุหยุดงาน (LTI)", value: latest.lti,
-        target: `เป้าหมาย = ${latest.target_lti ?? "0"}`,
+        target: (latest.target_lti !== undefined && latest.target_lti !== null && latest.target_lti !== "") ? `เป้าหมาย = ${latest.target_lti}` : "เป้าหมาย = 0",
         status: numStatus(latest.lti, latest.target_lti, "max"),
         icon: "🩹", change: changeHTML(calcChange(latest.lti, prev && prev.lti), true) },
       { label: "อุบัติเหตุไม่หยุดงาน", value: latest.not_lti,
-        target: `เป้าหมาย ≤ ${latest.target_not_lti ?? "-"}`,
+        target: (latest.target_not_lti !== undefined && latest.target_not_lti !== null && latest.target_not_lti !== "") ? `เป้าหมาย ≤ ${latest.target_not_lti}` : "เป้าหมาย —",
         status: numStatus(latest.not_lti, latest.target_not_lti, "max"),
         icon: "🩺", change: changeHTML(calcChange(latest.not_lti, prev && prev.not_lti), true) },
       { label: "จำนวนวันที่หยุดงาน", value: lostDaysTotal,
@@ -736,8 +746,17 @@ async function loadTrendChart(preFetchedRows, preFetchedAccidentStats) {
   try {
     const allRows = preFetchedRows || await fetchSheetData(CONFIG.SHEETS.KPI);
     let rows = allRows;
-    const yearScope = filterState.year || String(new Date().getFullYear());
     if (filterState.plant) rows = rows.filter(r => samePlant(r.plant, filterState.plant));
+    
+    let yearScope = filterState.year;
+    if (!yearScope) {
+      const allMonths = [
+        ...rows.map(r => rowMonthValue(r)).filter(Boolean),
+        ...Object.keys(preFetchedAccidentStats?.months || {})
+      ];
+      const years = allMonths.map(m => m.slice(0, 4)).filter(y => /^\d{4}$/.test(y));
+      yearScope = years.length > 0 ? String(Math.max(...years.map(Number))) : String(new Date().getFullYear());
+    }
     
     const accidentStats = preFetchedAccidentStats || await fetchAccidentStats(filterState.plant, null, yearScope);
     const groupedRaw = applyAccidentOverrides(groupKpiRows(rows), accidentStats.months)
@@ -873,7 +892,11 @@ async function loadInspectionMiniTrend(preFetchedRows) {
   showLoading(el);
   try {
     const allRows = preFetchedRows || await fetchSheetData(CONFIG.SHEETS.INSPECTION);
-    const yearScope = filterState.year || String(new Date().getFullYear());
+    let yearScope = filterState.year;
+    if (!yearScope) {
+      const years = allRows.map(r => rowMonthValue(r)).filter(Boolean).map(m => m.slice(0, 4)).filter(y => /^\d{4}$/.test(y));
+      yearScope = years.length > 0 ? String(Math.max(...years.map(Number))) : String(new Date().getFullYear());
+    }
     let rows = allRows.filter(r => {
       const m = rowMonthValue(r);
       return m && m.slice(0, 4) === yearScope;
@@ -945,7 +968,11 @@ async function loadCarMiniTrend(preFetchedRows) {
   showLoading(el);
   try {
     const allRows = preFetchedRows || await fetchSheetData(CONFIG.SHEETS.CAR);
-    const yearScope = filterState.year || String(new Date().getFullYear());
+    let yearScope = filterState.year;
+    if (!yearScope) {
+      const years = allRows.map(r => rowMonthValue(r)).filter(Boolean).map(m => m.slice(0, 4)).filter(y => /^\d{4}$/.test(y));
+      yearScope = years.length > 0 ? String(Math.max(...years.map(Number))) : String(new Date().getFullYear());
+    }
     let rows = allRows.filter(r => {
       const m = rowMonthValue(r);
       return m && m.slice(0, 4) === yearScope;
@@ -1198,7 +1225,7 @@ function renderHorizontalBarWithTotal(entries, elId, totalElId, unitLabel) {
   const total = entries.reduce((s, [, v]) => s + v, 0);
   if (totalEl) totalEl.textContent = `${formatNum(total)} ${unitLabel || 'ครั้ง'}`;
   if (!entries.length || total === 0) {
-    el.innerHTML = `<div class="skeleton-row">❌ ไม่พบข้อมูลตามตัวกรองที่เลือก</div>`;
+    el.innerHTML = `<div class="empty-state" style="padding:16px 10px;text-align:center;color:var(--text-muted);font-size:12px;"><div style="font-size:20px;margin-bottom:4px;">✨</div><div>ไม่มีสถิติอุบัติเหตุตามตัวกรองที่เลือก</div></div>`;
     return;
   }
   const maxVal = Math.max(...entries.map(([, v]) => v), 1);
@@ -1672,7 +1699,7 @@ function renderAccidentForm() {
 
   const empSearch = document.getElementById("acc_emp_search");
   if (empSearch) {
-    empSearch.addEventListener("change", () => {
+    const handleEmpSelect = () => {
       const match = matchEmployeeFromDatalistValue(empSearch.value);
       if (match) {
         document.getElementById("acc_emp_code").value   = match["รหัสพนักงาน"] || "";
@@ -1682,21 +1709,73 @@ function renderAccidentForm() {
         if (match["Plant"] && document.getElementById("acc_company")) {
           document.getElementById("acc_company").value = match["Plant"];
         }
+        if (match["สัญชาติ"] && document.getElementById("acc_nationality")) {
+          document.getElementById("acc_nationality").value = match["สัญชาติ"];
+        }
+        if (match["วันเกิด"] && document.getElementById("acc_age")) {
+          const birthIso = toISODateString(match["วันเกิด"]);
+          if (birthIso) {
+            const birthY = Number(birthIso.slice(0, 4));
+            const nowY = new Date().getFullYear();
+            const age = nowY - birthY;
+            if (age > 0 && age < 120) document.getElementById("acc_age").value = age;
+          }
+        }
+        if (match["วันที่เริ่มงาน"]) {
+          const startIso = toISODateString(match["วันที่เริ่มงาน"]);
+          if (startIso) {
+            const sDate = new Date(startIso);
+            const now = new Date();
+            if (!isNaN(sDate) && now >= sDate) {
+              let diffY = now.getFullYear() - sDate.getFullYear();
+              let diffM = now.getMonth() - sDate.getMonth();
+              let diffD = now.getDate() - sDate.getDate();
+              if (diffD < 0) { diffM--; diffD += 30; }
+              if (diffM < 0) { diffY--; diffM += 12; }
+              if (diffY >= 0) {
+                if (document.getElementById("acc_tenure_years")) document.getElementById("acc_tenure_years").value = diffY;
+                if (document.getElementById("acc_tenure_months")) document.getElementById("acc_tenure_months").value = Math.max(0, diffM);
+                if (document.getElementById("acc_tenure_days")) document.getElementById("acc_tenure_days").value = Math.max(0, diffD);
+              }
+            }
+          }
+        }
         showToast(`✅ ดึงข้อมูลพนักงาน: ${match["ชื่อ-นามสกุล"] || ""}`);
       }
-    });
+    };
+    empSearch.addEventListener("change", handleEmpSelect);
+    empSearch.addEventListener("input", handleEmpSelect);
   }
+
+  const leaveStart = document.getElementById("acc_leave_start_date");
+  const leaveEnd   = document.getElementById("acc_leave_end_date");
+  const leaveDays  = document.getElementById("acc_leave_actual_days");
+  const calcLeaveDays = () => {
+    if (!leaveStart || !leaveEnd || !leaveDays) return;
+    if (leaveStart.value && leaveEnd.value) {
+      const s = new Date(leaveStart.value);
+      const e = new Date(leaveEnd.value);
+      if (!isNaN(s) && !isNaN(e) && e >= s) {
+        const days = Math.round((e - s) / 86400000) + 1;
+        leaveDays.value = days;
+      }
+    }
+  };
+  if (leaveStart) leaveStart.addEventListener("change", calcLeaveDays);
+  if (leaveEnd) leaveEnd.addEventListener("change", calcLeaveDays);
 
   const supSearch = document.getElementById("acc_sup_search");
   if (supSearch) {
-    supSearch.addEventListener("change", () => {
+    const handleSupSelect = () => {
       const match = matchEmployeeFromDatalistValue(supSearch.value);
       if (match) {
         document.getElementById("acc_supervisor_code").value = match["รหัสพนักงาน"] || "";
         document.getElementById("acc_supervisor_name").value = match["ชื่อ-นามสกุล"] || "";
         showToast(`✅ ดึงข้อมูลหัวหน้างาน: ${match["ชื่อ-นามสกุล"] || ""}`);
       }
-    });
+    };
+    supSearch.addEventListener("change", handleSupSelect);
+    supSearch.addEventListener("input", handleSupSelect);
   }
 }
 
@@ -1727,6 +1806,20 @@ function validateAccidentForm() {
       el.classList.remove("error");
     }
   });
+
+  const accTime = document.getElementById("acc_accident_time");
+  if (accTime && accTime.value.trim()) {
+    const m = accTime.value.trim().match(/^([0-9]{1,2}):([0-9]{2})$/);
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) {
+      accTime.classList.add("error");
+      isValid = false;
+      showToast("รูปแบบเวลาไม่ถูกต้อง กรุณากรอกแบบ 24 ชม. เช่น 14:30", true);
+      return false;
+    } else {
+      accTime.classList.remove("error");
+    }
+  }
+
   if (!isValid) showToast(`กรุณากรอก ${req.map(r => r.label).join(", ")} ให้ครบถ้วน`, true);
   return isValid;
 }
@@ -2036,7 +2129,8 @@ async function loadTableData() {
         ${schema.fields.map(f => {
           const isDateField = ['date','due_date','sent_date','accident_date','leave_start_date','leave_end_date','วันเกิด','วันที่เริ่มงาน'].includes(f.key);
           const isMonthField = f.key === 'month';
-          let val = row[f.key] ?? "-";
+          let rawVal = row[f.key];
+          let val = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "") ? rawVal : "-";
           if (isDateField && val !== "-") val = formatDateThai(val);
           else if (isMonthField && val !== "-") val = formatMonthThai(val);
           return `<td>${escapeHtml(val)}</td>`;
@@ -2076,6 +2170,9 @@ function startEdit(row) {
     let val = row[f.key] !== undefined && row[f.key] !== null ? row[f.key] : "";
     if (f.type === 'date' && val) {
       val = toISODateString(val) || "";
+    } else if (f.type === 'month' && val) {
+      const iso = toISODateString(val);
+      val = iso ? iso.slice(0, 7) : (String(val).match(/^\d{4}-\d{2}/) ? String(val).slice(0, 7) : val);
     }
     el.value = val;
     el.classList.remove('error');

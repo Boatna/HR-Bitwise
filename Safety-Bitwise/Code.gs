@@ -13,6 +13,19 @@ const API_ALLOWED_SHEETS = [
   'Registration_Laws_and_Safety', 'AccidentReport', 'TopRisks', 'Highlights_Actions'
 ];
 
+function getSpreadsheet_() {
+  if (SPREADSHEET_ID && SPREADSHEET_ID !== 'YOUR_SPREADSHEET_ID') {
+    try {
+      return SpreadsheetApp.openById(SPREADSHEET_ID);
+    } catch (err) {
+      console.warn('Cannot open by SPREADSHEET_ID, trying active spreadsheet:', err.message);
+    }
+  }
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
+  throw new Error('ไม่พบ Spreadsheet (กรุณาตรวจสอบ SPREADSHEET_ID ใน Code.gs)');
+}
+
 // ==============================================================================
 // 1. Google Drive Helper Functions
 // ==============================================================================
@@ -100,8 +113,15 @@ function toISODateString(value) {
   if (!value && value !== 0) return null;
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+    // รองรับรูปแบบ YYYY-MM-DD หรือ YYYY/MM/DD (รองรับทั้ง ค.ศ. และ พ.ศ.)
+    const ymd = trimmed.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+    if (ymd) {
+      let y = Number(ymd[1]);
+      if (y > 2400) y -= 543;
+      const m = String(Number(ymd[2])).padStart(2, '0');
+      const d = String(Number(ymd[3])).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
     // รองรับรูปแบบ DD/MM/YYYY หรือ DD-MM-YYYY (เช่น 25/03/2026 หรือ 25/03/2569)
     const dmy = trimmed.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
     if (dmy) {
@@ -113,7 +133,8 @@ function toISODateString(value) {
     }
   }
   if (value instanceof Date && !isNaN(value)) {
-    const y = value.getFullYear();
+    let y = value.getFullYear();
+    if (y > 2400) y -= 543;
     const m = String(value.getMonth() + 1).padStart(2, '0');
     const d = String(value.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
@@ -122,7 +143,8 @@ function toISODateString(value) {
   if (!isNaN(num) && num > 1000) {
     const excelEpoch = Date.UTC(1899, 11, 30);
     const d = new Date(excelEpoch + num * 86400000);
-    const year  = d.getUTCFullYear();
+    let year  = d.getUTCFullYear();
+    if (year > 2400) year -= 543;
     const month = String(d.getUTCMonth() + 1).padStart(2, '0');
     const day   = String(d.getUTCDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
@@ -137,7 +159,7 @@ function excelSerialToDateString(serial) {
 function isDateColumn(header) {
   const h = (header || '').toLowerCase();
   if (h === 'month') return false;
-  if ((header || '').includes('วันที่')) return true;
+  if ((header || '').includes('วันที่') || (header || '').includes('วันเกิด')) return true;
   return h === 'date' || h === 'due_date' || h === 'sent_date' || h.includes('date');
 }
 
@@ -173,7 +195,8 @@ function formatTimeString(value) {
 
 function normalizeMonthValue(value) {
   if (value instanceof Date) {
-    const y = value.getFullYear();
+    let y = value.getFullYear();
+    if (y > 2400) y -= 543;
     const m = String(value.getMonth() + 1).padStart(2, '0');
     return `${y}-${m}`;
   }
@@ -183,10 +206,12 @@ function normalizeMonthValue(value) {
   }
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 7);
-    if (/^\d{4}-\d{2}$/.test(trimmed)) return trimmed;
-    const match = trimmed.match(/(\d{4})[-\s](\d{1,2})/);
-    if (match) return `${match[1]}-${String(match[2]).padStart(2, '0')}`;
+    const match = trimmed.match(/^(\d{4})[-\/\.\s](\d{1,2})/);
+    if (match) {
+      let y = Number(match[1]);
+      if (y > 2400) y -= 543;
+      return `${y}-${String(Number(match[2])).padStart(2, '0')}`;
+    }
     return trimmed;
   }
   if (value === null || value === undefined) return null;
@@ -244,12 +269,14 @@ function ensureRegistrationReviewDateHeader_(sheet) {
 function accidentDateToUTC_(rawDate) {
   if (rawDate instanceof Date && !isNaN(rawDate)) {
     const iso = Utilities.formatDate(rawDate, 'Asia/Bangkok', 'yyyy-MM-dd');
-    const [y, m, dd] = iso.split('-').map(Number);
+    let [y, m, dd] = iso.split('-').map(Number);
+    if (y > 2400) y -= 543;
     return new Date(Date.UTC(y, m - 1, dd));
   }
   const iso = toISODateString(rawDate);
   if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    const [y, m, dd] = iso.split('-').map(Number);
+    let [y, m, dd] = iso.split('-').map(Number);
+    if (y > 2400) y -= 543;
     return new Date(Date.UTC(y, m - 1, dd));
   }
   return null;
@@ -314,7 +341,7 @@ function doGet(e) {
     }
 
     assertAllowedSheet_(sheetName);
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName(sheetName);
     if (!sheet) {
       return jsonResponse({
@@ -380,7 +407,7 @@ function doGet(e) {
 function handleDaysNoIncident_(params) {
   try {
     const plant = params.plant || '';
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName('AccidentReport');
 
     if (!sheet) {
@@ -448,9 +475,10 @@ function handleAccidentStats_(params) {
   try {
     const plant       = params.plant || '';
     const filterMonth = params.month || '';
-    const filterYear  = params.year  || '';
+    let filterYear    = params.year ? String(params.year).trim() : '';
+    if (filterYear && Number(filterYear) > 2400) filterYear = String(Number(filterYear) - 543);
 
-    const ss    = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss    = getSpreadsheet_();
     const sheet = ss.getSheetByName('AccidentReport');
 
     if (!sheet) {
@@ -611,7 +639,7 @@ function timeToRangeLabel_(timeStr) {
 function handleAccidentAnalytics_(params) {
   try {
     const plant = params.plant || '';
-    const ss    = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss    = getSpreadsheet_();
     const sheet = ss.getSheetByName('AccidentReport');
 
     const empty = {
@@ -681,7 +709,11 @@ function handleAccidentAnalytics_(params) {
     parsedRows.forEach(({ iso, ceYear, row }) => {
       if (ceYear !== targetYearCE) return;
 
-      if (idx['leave_actual_days'] !== undefined) {
+      const lostTimeVal = idx['lost_time'] !== undefined ? (row[idx['lost_time']] || '').toString().trim() : '';
+      const severityVal = idx['severity_type'] !== undefined ? (row[idx['severity_type']] || '').toString().trim() : '';
+      const isLti = isLostTimeIncident_(lostTimeVal, severityVal);
+
+      if (idx['leave_actual_days'] !== undefined && isLti) {
         const mm = iso.slice(5, 7);
         const days = Number(row[idx['leave_actual_days']]) || 0;
         if (days > 0) monthlyLostDays[mm] = (monthlyLostDays[mm] || 0) + days;
@@ -772,7 +804,7 @@ function doPost(e) {
 
     try {
       assertAllowedSheet_(body.sheet);
-      const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+      const ss = getSpreadsheet_();
       const sheet = ss.getSheetByName(body.sheet);
       if (!sheet) {
         return jsonResponse({ error: `ไม่พบแท็บชื่อ "${body.sheet}"` });
@@ -872,16 +904,21 @@ function validateRowData(sheetName, headers, data, isUpdate) {
   });
 
   if (data && data.month) {
-    if (!/^\d{4}-\d{2}$/.test(data.month)) {
+    const normMonth = normalizeMonthValue(data.month);
+    if (!normMonth || !/^\d{4}-\d{2}$/.test(normMonth)) {
       errors.push('รูปแบบเดือนต้องเป็น YYYY-MM (เช่น 2026-06)');
+    } else {
+      data.month = normMonth;
     }
   }
 
-  ['date', 'due_date', 'sent_date', 'accident_date', 'leave_start_date', 'leave_end_date', 'วันที่ประกาศ', 'วันที่มีผลบังคับใช้'].forEach(field => {
+  ['date', 'due_date', 'sent_date', 'accident_date', 'leave_start_date', 'leave_end_date', 'วันที่ประกาศ', 'วันที่มีผลบังคับใช้', 'วันเกิด', 'วันที่เริ่มงาน'].forEach(field => {
     if (data && data[field]) {
-      const val = String(data[field]).trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+      const iso = toISODateString(data[field]);
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
         errors.push(`รูปแบบ ${field} ต้องเป็น YYYY-MM-DD`);
+      } else {
+        data[field] = iso;
       }
     }
   });
@@ -1075,7 +1112,7 @@ function validateEmployeeDuplicate_(sheet, headers, data, currentRowIndex) {
 
 function getSheetNames() {
   try {
-    return SpreadsheetApp.openById(SPREADSHEET_ID).getSheets().map(s => s.getName());
+    return getSpreadsheet_().getSheets().map(s => s.getName());
   } catch (err) {
     return [];
   }
@@ -1108,7 +1145,7 @@ const CANONICAL_SCHEMAS = {
 };
 
 function setupSheets() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const ss = getSpreadsheet_();
   const created = [], existed = [];
 
   Object.entries(CANONICAL_SCHEMAS).forEach(([name, headers]) => {
