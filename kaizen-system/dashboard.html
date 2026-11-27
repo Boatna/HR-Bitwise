@@ -441,7 +441,7 @@
       </div>
 
       <div class="p-5 overflow-y-auto custom-scrollbar space-y-4 flex-1">
-        <div class="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
+        <div id="modalSummary" class="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
           <div><p class="text-[11px] text-slate-500">ส่งทั้งหมด</p><p id="modalTotal" class="text-base font-bold num text-slate-800">0</p></div>
           <div><p class="text-[11px] text-emerald-700">ผ่านแล้ว</p><p id="modalApproved" class="text-base font-bold num text-emerald-700">0</p></div>
           <div><p class="text-[11px] text-amber-700">รอตรวจ</p><p id="modalPending" class="text-base font-bold num text-amber-700">0</p></div>
@@ -453,6 +453,7 @@
         <div id="modalEmptyState" class="text-center py-10 text-slate-400 hidden">
           ยังไม่มีข้อมูล Kaizen ในปีที่เลือก
         </div>
+        <div id="modalDetail" class="hidden"></div>
       </div>
 
       <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
@@ -461,7 +462,7 @@
     </div>
   </div>
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwilCRzDsZ37Q96kIRfwTWhP5vcgHjI14KeOPhf8TTIhRmxE_Owo_Slyp0pCrSq_onF5Q/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwX5iVNI1t7U7beWzg2-41_fXC6495ZiDWzVidwbQkW-BqyY-qjwY3rvTNjAhvK3g6gAQ/exec';
 
     const CATEGORY_MAP = {
       'P': { name: 'P: ผลผลิต', color: '#1B6E4C' },
@@ -486,6 +487,7 @@
     };
 
     let DASHBOARD_RAW = null;
+    let MODAL_RECORDS = {};
     let currentYear = null;
     let selectedDepartment = '';
     let currentStatusFilter = 'all';
@@ -971,6 +973,7 @@
 
     // Open Employee Kaizen History Modal
     function openEmployeeHistory(empId, empName) {
+      hideModalDetail();
       document.getElementById('modalEmpName').textContent = empName + ' (' + empId + ')';
       document.getElementById('modalEmpSub').textContent = 'ประวัติผลงาน Kaizen ประจำปี พ.ศ. ' + currentYear;
       document.getElementById('empHistoryModal').classList.remove('hidden');
@@ -1006,7 +1009,8 @@
               .map(k => '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] text-slate-600 font-semibold">' + k + '</span>')
               .join(' ');
 
-            return '<div class="p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition space-y-2">' +
+            MODAL_RECORDS[r.id] = r;
+            return '<div data-rid="' + escapeHtml(r.id) + '" class="p-4 rounded-xl border border-slate-200 bg-white hover:border-emerald-300 hover:shadow-sm cursor-pointer transition space-y-2">' +
               '<div class="flex items-center justify-between flex-wrap gap-2">' +
                 '<div class="flex items-center gap-2">' +
                   '<span class="font-bold text-xs text-emerald-800">' + escapeHtml(r.id) + '</span>' +
@@ -1018,7 +1022,10 @@
               (r.detail ? '<p class="text-xs text-slate-600 leading-relaxed"><span class="font-semibold text-slate-700">ผลลัพธ์:</span> ' + escapeHtml(r.detail) + '</p>' : '') +
               '<div class="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">' +
                 '<div class="flex items-center gap-1.5">' + cats + '</div>' +
-                (r.formPdfUrl ? '<a href="' + encodeURI(r.formPdfUrl) + '" target="_blank" class="text-xs font-semibold text-emerald-700 hover:underline">📄 ดูแบบฟอร์ม PDF</a>' : '') +
+                '<div class="flex items-center gap-3">' +
+                  (r.formPdfUrl ? '<a href="' + encodeURI(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-emerald-700 hover:underline">📄 ดูแบบฟอร์ม PDF</a>' : '') +
+                  '<button type="button" class="btnOpenDetail px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100">🔍 ดูรายละเอียด</button>' +
+                '</div>' +
               '</div>' +
             '</div>';
           }).join('');
@@ -1026,6 +1033,78 @@
         .catch(function(err) {
           listContainer.innerHTML = '<div class="text-center py-6 text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
         });
+    }
+
+    // ===== รายละเอียด Kaizen แต่ละรายการ (ในหน้าต่างดูผลงาน) =====
+    function safeUrl_(u) { return /^https?:\/\//i.test(String(u || '')) ? encodeURI(String(u)) : ''; }
+
+    function driveImg_(url) {
+      const m = String(url || '').match(/[-\w]{25,}/);
+      return m ? 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=w800' : '';
+    }
+
+    function statusBadge_(st) {
+      if (st === 'ผ่าน') return '<span class="badge-chip achieved">✅ อนุมัติผ่าน</span>';
+      if (st === 'ตีกลับ') return '<span class="badge-chip rejected">❌ ตีกลับ</span>';
+      if (st === 'รอผู้จัดการตรวจ') return '<span class="badge-chip pending">⏳ รอผู้จัดการตรวจ</span>';
+      return '<span class="badge-chip pending">⏳ รอหัวหน้าแผนกตรวจ</span>';
+    }
+
+    function baPanel_(label, color, url, text, textLabel) {
+      const src = driveImg_(url);
+      const img = src
+        ? '<a href="' + safeUrl_(url) + '" target="_blank" rel="noopener noreferrer"><img src="' + src + '" alt="' + label + '" loading="lazy" class="w-full max-h-56 object-contain rounded-lg bg-slate-50 border border-slate-200" onerror="this.outerHTML=\'<div class=&quot;p-6 text-center text-xs text-slate-400&quot;>โหลดรูปไม่ได้</div>\'"></a>'
+        : '<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">ไม่มีรูปภาพ</div>';
+      return '<div class="rounded-xl border ' + color + ' p-3 space-y-2"><div class="text-xs font-bold">' + label + '</div>' + img +
+        (text ? '<p class="text-xs text-slate-700 leading-relaxed"><span class="font-semibold">' + textLabel + ':</span> ' + escapeHtml(text) + '</p>' : '') + '</div>';
+    }
+
+    function showModalDetail(id) {
+      const r = MODAL_RECORDS[id];
+      if (!r) return;
+      const cats = Object.keys(r.categories || {}).filter(function (k) { return r.categories[k] && CATEGORY_MAP[k]; })
+        .map(function (k) { return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold text-white" style="background:' + CATEGORY_MAP[k].color + '">' + escapeHtml(CATEGORY_MAP[k].name) + '</span>'; }).join(' ');
+      const files = [];
+      [['formPdfUrl', '📋 ฟอร์ม PDF'], ['pdfUrl', '📄 PDF'], ['excelUrl', '📊 Excel']].forEach(function (p) {
+        if (safeUrl_(r[p[0]])) files.push('<a href="' + safeUrl_(r[p[0]]) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">' + p[1] + '</a>');
+      });
+      (r.fileUrls || []).forEach(function (u, i) {
+        if (safeUrl_(u)) files.push('<a href="' + safeUrl_(u) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📎 ไฟล์แนบ ' + (i + 1) + '</a>');
+      });
+      const row = function (k, v) { return '<div class="flex gap-2 text-xs"><span class="w-28 shrink-0 text-slate-500 font-semibold">' + k + '</span><span class="text-slate-800 font-semibold break-words">' + v + '</span></div>'; };
+      const box = function (k, v) { return v ? '<div><p class="text-xs font-bold text-slate-500 mb-1">' + k + '</p><div class="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 whitespace-pre-wrap leading-relaxed">' + escapeHtml(v) + '</div></div>' : ''; };
+      const reviewed = (r.reviewedBy || r.headApprover)
+        ? '<div class="text-xs bg-white border border-slate-200 rounded-lg p-3 space-y-1">' +
+          (r.headApprover ? '<div><b>หัวหน้าแผนกอนุมัติ:</b> ' + escapeHtml(r.headApprover) + ' (' + escapeHtml(r.headApprovedDate || '-') + ')</div>' : '') +
+          (r.reviewedBy ? '<div><b>ตรวจโดย:</b> ' + escapeHtml(r.reviewedBy) + ' (' + escapeHtml(r.reviewedDate || '-') + ')</div>' : '') +
+          (r.status === 'ตีกลับ' && r.rejectReason ? '<div class="text-red-600"><b>เหตุผลที่ตีกลับ:</b> ' + escapeHtml(r.rejectReason) + '</div>' : '') + '</div>' : '';
+
+      document.getElementById('modalDetail').innerHTML =
+        '<button type="button" id="btnBackToList" class="mb-3 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">← กลับไปรายการ</button>' +
+        '<div class="space-y-4">' +
+          '<div class="flex items-center justify-between flex-wrap gap-2"><div class="flex items-center gap-2"><span class="font-bold text-sm text-emerald-800">' + escapeHtml(r.id) + '</span>' + statusBadge_(r.status) + '</div></div>' +
+          '<h4 class="font-bold text-base text-slate-800">' + escapeHtml(r.title) + '</h4>' +
+          '<div class="space-y-1.5">' + row('👤 พนักงาน', escapeHtml(r.name)) + row('🏢 แผนก', escapeHtml(r.department || '-')) + row('📅 วันที่ทำ', escapeHtml(r.dateDisplay || r.date || '-')) +
+            row('🏷️ ประเภท', escapeHtml(KAIZEN_TYPE_MAP[r.kaizenType] || r.kaizenType || '-')) + row('🏷️ หมวดหมู่', cats || '-') + '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            baPanel_('🔴 Before (ก่อนปรับปรุง)', 'border-red-200 bg-red-50/40', r.beforeImageUrl, r.beforeProblem, 'ปัญหาที่พบ') +
+            baPanel_('🟢 After (หลังปรับปรุง)', 'border-emerald-200 bg-emerald-50/40', r.afterImageUrl, r.afterSolution, 'วิธีแก้ไข') +
+          '</div>' +
+          box('📈 ผลลัพธ์ (ทำแล้วดีขึ้นอย่างไร)', r.detail) + box('📊 ผลลัพธ์เพิ่มเติม', r.result) + reviewed +
+          '<div><p class="text-xs font-bold text-slate-500 mb-1">📎 ไฟล์แนบ</p>' + (files.length ? '<div class="flex flex-wrap gap-1.5">' + files.join('') + '</div>' : '<p class="text-xs text-slate-400">ไม่มีไฟล์แนบ</p>') + '</div>' +
+        '</div>';
+
+      document.getElementById('modalSummary').classList.add('hidden');
+      document.getElementById('modalHistoryList').classList.add('hidden');
+      document.getElementById('modalDetail').classList.remove('hidden');
+      document.getElementById('btnBackToList').addEventListener('click', hideModalDetail);
+      document.getElementById('modalDetail').parentElement.scrollTop = 0;
+    }
+
+    function hideModalDetail() {
+      document.getElementById('modalDetail').classList.add('hidden');
+      document.getElementById('modalSummary').classList.remove('hidden');
+      document.getElementById('modalHistoryList').classList.remove('hidden');
     }
 
     // Export Employee Data to Excel
@@ -1081,6 +1160,12 @@
           currentStatusFilter = this.dataset.filter;
           renderEmployeeTable();
         });
+      });
+
+      document.getElementById('modalHistoryList').addEventListener('click', function(ev) {
+        if (ev.target.closest('a')) return;
+        const card = ev.target.closest('[data-rid]');
+        if (card) showModalDetail(card.dataset.rid);
       });
 
       document.getElementById('btnCloseModal').addEventListener('click', function() {

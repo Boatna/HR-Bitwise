@@ -1,18 +1,18 @@
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwilCRzDsZ37Q96kIRfwTWhP5vcgHjI14KeOPhf8TTIhRmxE_Owo_Slyp0pCrSq_onF5Q/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwX5iVNI1t7U7beWzg2-41_fXC6495ZiDWzVidwbQkW-BqyY-qjwY3rvTNjAhvK3g6gAQ/exec';
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 25 * 1024 * 1024; // รวมไฟล์แนบ + รูป Before/After (Apps Script จำกัดขนาดคำขอ)
+const MAX_TOTAL_SIZE = 25 * 1024 * 1024;
 const CONFIG_MAX_FILES_PER_KAIZEN = 10;
 const monthNamesTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const STORAGE_KEY = 'kaizenUserSession_v2';
 const LAST_ACTIVITY_KEY = 'kaizenLastActivity_v2';
 
-// กำหนดเวลาไม่เคลื่อนไหวเตะออกจากระบบ: 15 นาที (15 * 60 * 1000 ms)
 const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
 
 const STATUS_PENDING_HEAD = 'รอหัวหน้าแผนกตรวจ';
 const STATUS_PENDING_DIRECTOR = 'รอผู้จัดการตรวจ';
 const STATUS_APPROVED = 'ผ่าน';
 const STATUS_REJECTED = 'ตีกลับ';
+const STATUS_DRAFT = 'ฉบับร่าง';
 
 const KAIZEN_TYPES = {
   automation: 'Automation Kaizen',
@@ -74,7 +74,7 @@ function openProcessingModal(steps, title) {
 }
 
 function setProcessingStep(steps, id, status) {
-  processingStepStates[id] = status; // pending | active | done | error
+  processingStepStates[id] = status;
   const el = document.getElementById('procstep-' + id);
   const icon = document.getElementById('procicon-' + id);
   if (el && icon) {
@@ -97,7 +97,6 @@ function closeProcessingModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-// จำลองการไล่ทำทีละขั้นตอนระหว่างรอผลลัพธ์จริงจากเซิร์ฟเวอร์
 function cycleServerSteps(steps, ids, intervalMs) {
   let idx = 0;
   if (processingCycleTimer) clearInterval(processingCycleTimer);
@@ -133,11 +132,14 @@ let progressPlantFilter = '';
 let progressDeptFilter = '';
 let currentTransactionId = null;
 let isSubmitting = false;
+let submitAsDraft = false;
 let selectedRole = 'employee';
 let debounceTimers = {};
 let EMP_MANAGE_LIST = [];
 let currentEmpHistoryEmpId = null;
 let currentEmpHistoryEmpName = null;
+let empYearFilterValue = '';
+let yearRolloverPrompted = false;
 
 let inactivityTimer = null;
 let inactivityCheckInterval = null;
@@ -174,7 +176,7 @@ function showLoading() {
 
 function hideLoading() {
   loadingBarRefCount = Math.max(0, loadingBarRefCount - 1);
-  if (loadingBarRefCount > 0) return; // อีกคำขอหนึ่งยังโหลดอยู่ อย่าเพิ่งซ่อนหน้า loading
+  if (loadingBarRefCount > 0) return;
   isLoading = false;
   const overlay = document.getElementById('loadingOverlay');
   if (overlay) overlay.classList.remove('visible');
@@ -278,6 +280,7 @@ function processFilesWithProgress(files, onProgress) {
 }
 
 function statusPill(status) {
+  if (status === STATUS_DRAFT) return '<span class="badge badge-pending">📝 ฉบับร่าง</span>';
   if (status === STATUS_APPROVED) return '<span class="badge badge-approved">✅ ผ่าน</span>';
   if (status === STATUS_REJECTED) return '<span class="badge badge-rejected">❌ ตีกลับ</span>';
   if (status === STATUS_PENDING_DIRECTOR) return '<span class="badge badge-pending">⏳ รอผู้จัดการตรวจ</span>';
@@ -578,29 +581,20 @@ function clearKaizenType() {
   document.getElementById('kaizenTypeData').value = '';
 }
 
-// ==========================================
-// SESSION MANAGEMENT & AUTO-LOGOUT SYSTEM
-// ==========================================
-
 function saveSession(user) {
   try {
-    // ใช้ sessionStorage แทน localStorage เพื่อให้เมื่อปิดแท็บ ระบบจะล้างเซสชันทิ้งทันที
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user));
     sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
-    // เคลียร์ localStorage เก่าทิ้งเพื่อไม่ให้ค้างเซสชันถาวร
     localStorage.removeItem(STORAGE_KEY);
   } catch (e) {}
 }
 
 function loadSession() {
   try {
-    // ล้าง localStorage เก่าที่อาจค้างอยู่
     localStorage.removeItem(STORAGE_KEY);
 
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-
-    // ตรวจสอบ Inactivity Timeout ขณะโหลดซ้ำ
     const lastActive = parseInt(sessionStorage.getItem(LAST_ACTIVITY_KEY) || '0', 10);
     if (lastActive > 0 && (Date.now() - lastActive > INACTIVITY_TIMEOUT_MS)) {
       clearSession();
@@ -645,6 +639,8 @@ function triggerAutoLogout() {
   QUEUE_RECORDS = [];
   DASHBOARD_DATA = null;
   PROGRESS_EMPLOYEES = [];
+  yearRolloverPrompted = false;
+  empYearFilterValue = '';
 
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('formModal').classList.add('hidden');
@@ -684,13 +680,11 @@ function initAutoLogoutListeners() {
     window.addEventListener(evt, throttledUpdate, { passive: true });
   });
 
-  // ตรวจสอบเมื่อแท็บถูกสลับกลับมาใช้งาน (Visibility Change หรือ Focus)
   document.addEventListener('visibilitychange', function() {
     if (!document.hidden) checkActivityOnWakeup();
   });
   window.addEventListener('focus', checkActivityOnWakeup);
 
-  // Interval ตรวจสอบทุก ๆ 30 วินาที
   if (inactivityCheckInterval) clearInterval(inactivityCheckInterval);
   inactivityCheckInterval = setInterval(function() {
     if (CURRENT_USER) checkActivityOnWakeup();
@@ -768,6 +762,8 @@ function logout() {
       QUEUE_RECORDS = [];
       DASHBOARD_DATA = null;
       PROGRESS_EMPLOYEES = [];
+      yearRolloverPrompted = false;
+      empYearFilterValue = '';
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
       document.getElementById('btnAdminTools').classList.add('hidden');
@@ -804,6 +800,7 @@ function startApp(user) {
     document.getElementById('btnAdminTools').classList.toggle('hidden', !isDirector);
     switchView('mgrQueue');
     loadQueue();
+    checkYearRolloverPrompt();
   }
 }
 
@@ -851,6 +848,7 @@ function loadMyRecords() {
       if (!res.success) { showError(res.message); return; }
       MY_RECORDS = res.records || [];
       window.MY_META = { beYear: res.beYear, doneCount: res.doneCount, target: res.target };
+      populateEmpYearFilter();
       renderEmpKPI();
       renderEmpTable();
     })
@@ -860,7 +858,6 @@ function loadMyRecords() {
 function renderEmpKPI() {
   const meta = window.MY_META || {};
   const nowBE = meta.beYear || (new Date().getFullYear() + 543);
-  // เป้าหมายเป็นรายปี จึงนับเฉพาะรายการของปีปัจจุบัน
   const yearRecords = MY_RECORDS.filter(function(r) { return !r.beYear || r.beYear === nowBE; });
   const target = (typeof meta.target === 'number') ? meta.target : ((typeof CURRENT_USER.target === 'number') ? CURRENT_USER.target : 0);
   const approvedRecs = yearRecords.filter(function(r) { return r.status === STATUS_APPROVED; }).length;
@@ -878,16 +875,36 @@ function renderEmpKPI() {
   document.getElementById('empProgressLabel').textContent = approved + ' / ' + target + ' (' + pct + '%) · ปี ' + nowBE;
 }
 
+function populateEmpYearFilter() {
+  const sel = document.getElementById('empYearFilter');
+  if (!sel) return;
+  const nowBE = (window.MY_META && window.MY_META.beYear) || (new Date().getFullYear() + 543);
+  const set = {};
+  set[nowBE] = true;
+  MY_RECORDS.forEach(function(r) { if (r.beYear) set[r.beYear] = true; });
+  const years = Object.keys(set).map(Number).sort(function(a, b) { return b - a; });
+  if (!empYearFilterValue) empYearFilterValue = String(nowBE);
+  sel.innerHTML = '<option value="all">ทุกปี</option>' + years.map(function(y) {
+    return '<option value="' + y + '">พ.ศ. ' + y + '</option>';
+  }).join('');
+  sel.value = empYearFilterValue;
+}
+
 function renderEmpTable() {
   const tbody = document.getElementById('empTableBody');
   tbody.innerHTML = '';
-  document.getElementById('empRowCount').textContent = MY_RECORDS.length;
-  document.getElementById('empEmptyState').classList.toggle('hidden', MY_RECORDS.length > 0);
+  const yf = empYearFilterValue;
+  const shown = MY_RECORDS.filter(function(r) {
+    return !yf || yf === 'all' || String(r.beYear) === String(yf);
+  });
+  document.getElementById('empRowCount').textContent = shown.length;
+  document.getElementById('empEmptyState').classList.toggle('hidden', shown.length > 0);
 
-  MY_RECORDS.forEach(function(r) {
+  shown.forEach(function(r) {
     let actionHtml = '';
-    if (r.status === STATUS_REJECTED) {
-      actionHtml = '<button class="btnResubmit btn-secondary text-xs py-1 px-3" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="แก้ไขและส่งใหม่">แก้ไข/ส่งใหม่</button>';
+    if (r.status === STATUS_REJECTED || r.status === STATUS_DRAFT) {
+      actionHtml = '<button class="btnResubmit btn-secondary text-xs py-1 px-3" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="แก้ไขและส่งใหม่">' + (r.status === STATUS_DRAFT ? 'แก้ไข/ส่ง' : 'แก้ไข/ส่งใหม่') + '</button>' +
+        (r.status === STATUS_DRAFT ? '<button class="btnDeleteEmp text-xs ml-2" style="color:var(--bad-600); background:none; border:none; cursor:pointer;" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ลบรายการ">🗑️</button>' : '');
     } else if (r.status === STATUS_PENDING_HEAD || r.status === STATUS_PENDING_DIRECTOR) {
       actionHtml = '<button class="btnViewEmp text-xs font-semibold" style="color:var(--brand-600); background:none; border:none; cursor:pointer;" data-id="' + escapeHtml(r.id) + '" aria-label="ดูรายละเอียด">ดูรายละเอียด</button>' +
         '<button class="btnDeleteEmp text-xs ml-2" style="color:var(--bad-600); background:none; border:none; cursor:pointer;" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ลบรายการ">🗑️</button>';
@@ -971,12 +988,15 @@ function deleteRecord(rowIndex, id, type) {
 function showAdminToolsMenu() {
   const html =
     '<div style="text-align:left;display:flex;flex-direction:column;gap:8px;">' +
+    '<button type="button" class="btn-secondary" onclick="Swal.close();startNewYearUI();">📅 ปิดปีเก่า / เริ่มนับปีใหม่</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();showEmailLogs();">📧 ตรวจสอบอีเมลที่ส่งไม่สำเร็จ</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();debugReviewQueue();">🐛 ตรวจสอบคิวตรวจสอบ (Debug Review Queue)</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();repairDepartmentNames();">🏢 ซ่อมชื่อแผนกใน Data</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();syncManagerDepartments();">🔄 ซิงค์แผนกใน Managers</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();fixColumnAlignment();">🧩 ซ่อมตำแหน่งคอลัมน์ Status/หมวดหมู่</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();autoRepairAllSheetsUI();">🩹 ซ่อมแซมหัวตารางทุกชีตอัตโนมัติ</button>' +
+    '<button type="button" class="btn-secondary" onclick="Swal.close();adminAction_(\'setupReminderTriggers\',\'ตั้งเวลาแจ้งเตือนอัตโนมัติทางอีเมล?\');">🔔 ตั้งเวลาแจ้งเตือนอัตโนมัติ (อีเมล)</button>' +
+    '<button type="button" class="btn-secondary" onclick="Swal.close();adminAction_(\'runRemindersNow\',\'ส่งอีเมลแจ้งเตือนรายการค้างตอนนี้เลย?\');">📨 ส่งแจ้งเตือนรายการค้างทันที</button>' +
     '<button type="button" class="btn-secondary" onclick="Swal.close();setupDatabaseUI();">🗄️ ตั้งค่า/ซ่อม Header ทุกชีต</button>' +
     '</div>';
   Swal.fire({
@@ -986,6 +1006,64 @@ function showAdminToolsMenu() {
     showCloseButton: true,
     width: '440px'
   });
+}
+
+function startNewYearUI() {
+  showLoading();
+  callAppsScript('getYearStatus', {})
+    .then(function(res) {
+      hideLoading();
+      if (!res.success) { showError(res.message); return; }
+      if (!res.needsRollover) {
+        Swal.fire({
+          icon: 'info',
+          title: 'ยังไม่ต้องปิดปี',
+          html: 'ปีที่กำลังนับอยู่: <b>พ.ศ. ' + res.doneColumnYear + '</b> (ตรงกับปีปัจจุบัน)<br>' +
+            'ปีที่เคยปิดและเก็บสรุปแล้ว: ' + (res.archivedYears.length ? res.archivedYears.join(', ') : '-'),
+          confirmButtonColor: '#1B6E4C'
+        });
+        return;
+      }
+      Swal.fire({
+        icon: 'question',
+        title: 'ปิดปี พ.ศ. ' + res.doneColumnYear + ' และเริ่มนับปี พ.ศ. ' + res.nowBEYear + '?',
+        html: '<div style="text-align:left;font-size:13px;line-height:1.7;">' +
+          '• เก็บสรุปผลงานรายคนของปี ' + res.doneColumnYear + ' ลงชีต <b>YearArchive</b><br>' +
+          '• ล้างคอลัมน์ <b>Done</b> ใน HR_Employees เพื่อเริ่มนับใหม่<br>' +
+          '• <b>ไม่ลบ</b> ข้อมูล Kaizen เดิม ประวัติ ความคิดเห็น และยอดที่กรอกรายเดือน — ดูย้อนหลังได้จากตัวเลือกปี</div>',
+        showCancelButton: true,
+        confirmButtonText: 'ดำเนินการ',
+        cancelButtonText: 'ไว้ทีหลัง',
+        confirmButtonColor: '#1B6E4C',
+        cancelButtonColor: '#8695B4'
+      }).then(function(r) {
+        if (!r.isConfirmed) return;
+        showLoading();
+        callAppsScript('startNewYear', { reviewerId: CURRENT_USER.id })
+          .then(function(out) {
+            hideLoading();
+            if (out.success) {
+              Swal.fire({ icon: 'success', title: 'เริ่มนับปีใหม่แล้ว', text: out.message, confirmButtonColor: '#1B6E4C' });
+              DASHBOARD_DATA = null;
+              PROGRESS_EMPLOYEES = [];
+              loadQueue();
+            } else showError(out.message);
+          })
+          .catch(function(err) { hideLoading(); showError(err); });
+      });
+    })
+    .catch(function(err) { hideLoading(); showError(err); });
+}
+
+function checkYearRolloverPrompt() {
+  if (yearRolloverPrompted || !CURRENT_USER) return;
+  if ((CURRENT_USER.approverType || []).indexOf('ผู้จัดการ') === -1) return;
+  yearRolloverPrompted = true;
+  callAppsScript('getYearStatus', {})
+    .then(function(res) {
+      if (res && res.success && res.needsRollover) startNewYearUI();
+    })
+    .catch(function() {});
 }
 
 function repairDepartmentNames() {
@@ -1239,7 +1317,7 @@ function loadQueue() {
   callAppsScript('getReviewQueue', { reviewerId: CURRENT_USER.id, scope: scope, keyword: keyword })
     .then(function(res) {
       hideLoading();
-      if (seq !== queueReqSeq) return; // มีคำขอใหม่กว่าแล้ว ทิ้งผลลัพธ์เก่า
+      if (seq !== queueReqSeq) return;
       if (!res.success) { showError(res.message); return; }
       QUEUE_RECORDS = res.records || [];
       if (scopeSel && res.scope) scopeSel.value = res.scope;
@@ -1668,7 +1746,7 @@ function showVersionHistory(kaizenId) {
       } else {
         html += '<div class="space-y-2 max-h-96 overflow-y-auto">';
         const actionLabels = {
-          'CREATE': '📝 สร้าง', 'CREATE_BY_MANAGER': '👤 หัวหน้างานบันทึกแทน',
+          'CREATE': '📝 สร้าง', 'DRAFT_SAVE': '💾 บันทึกฉบับร่าง', 'CREATE_BY_MANAGER': '👤 หัวหน้างานบันทึกแทน',
           'UPDATE': '✏️ แก้ไข', 'APPROVE': '✅ อนุมัติ', 'REJECT': '❌ ตีกลับ',
           'RESUBMIT': '🔄 ส่งใหม่', 'DELETE': '🗑️ ลบ', 'HEAD_APPROVE': '👔 หัวหน้าแผนกอนุมัติ',
           'DIRECTOR_APPROVE': '👨‍💼 ผู้จัดการอนุมัติ'
@@ -2208,7 +2286,6 @@ function saveProgressCountForRow(btn) {
       btn.textContent = originalText;
       if (res.success) {
         if (tr) tr.classList.remove('count-row-dirty');
-        // ยอดรวมคำนวณจากหลายแหล่ง (กรอกมือ/อนุมัติแล้ว/Done) จึงโหลดจากเซิร์ฟเวอร์ใหม่เพื่อให้ตัวเลขตรงกันทุกหน้า
         loadMonthlyProgress(beYear);
         showSuccess('บันทึกจำนวนสำเร็จ');
       } else showError(res.message);
@@ -2629,7 +2706,7 @@ function openForm(recordToEdit) {
   updateFormHeaderDate();
 
   if (recordToEdit) {
-    document.getElementById('formModalTitle').textContent = 'แก้ไขและส่งใหม่ (' + recordToEdit.id + ')';
+    document.getElementById('formModalTitle').textContent = (recordToEdit.status === STATUS_DRAFT ? 'แก้ไขฉบับร่าง (' : 'แก้ไขและส่งใหม่ (') + recordToEdit.id + ')';
     document.getElementById('editRowIndex').value = recordToEdit.rowIndex;
     document.getElementById('editKaizenId').value = recordToEdit.id;
     document.getElementById('title').value = recordToEdit.title || '';
@@ -2726,19 +2803,21 @@ function closeForm() {
 
 function onSubmit(e) {
   e.preventDefault();
+  const isDraft = submitAsDraft;
+  submitAsDraft = false;
   if (isSubmitting) return;
 
   const btnSubmit = document.getElementById('btnSubmit');
   if (btnSubmit.disabled) return;
 
   const kaizenType = getSelectedKaizenType();
-  if (!kaizenType) {
+  if (!isDraft && !kaizenType) {
     Swal.fire({ icon: 'warning', title: 'กรุณาเลือกประเภท Kaizen', confirmButtonColor: '#1B6E4C' });
     return;
   }
 
   const categories = getSelectedCategories();
-  if (Object.keys(categories).length === 0) {
+  if (!isDraft && Object.keys(categories).length === 0) {
     Swal.fire({ icon: 'warning', title: 'กรุณาเลือกหมวดหมู่', text: 'ต้องเลือกอย่างน้อย 1 หมวดหมู่', confirmButtonColor: '#1B6E4C' });
     return;
   }
@@ -2751,7 +2830,7 @@ function onSubmit(e) {
   }
 
   const detail = document.getElementById('detail').value.trim();
-  if (!detail) {
+  if (!isDraft && !detail) {
     Swal.fire({ icon: 'warning', title: 'กรุณากรอก "ทำแล้วดีขึ้นอย่างไร"', text: 'อธิบายผลลัพธ์ของการปรับปรุง', confirmButtonColor: '#1B6E4C' });
     document.getElementById('detail').focus();
     return;
@@ -2789,6 +2868,7 @@ function onSubmit(e) {
     afterSolution: document.getElementById('afterSolution').value.trim(),
     categories: categories,
     kaizenType: kaizenType,
+    isDraft: isDraft,
     transactionId: currentTransactionId
   };
 
@@ -2819,9 +2899,6 @@ function onSubmit(e) {
     const action = rowIndex ? 'resubmitKaizenRecord' : 'addKaizenRecordWithMultipleFiles';
 
     setProcessingStep(steps, 'upload', 'active');
-    // เซิร์ฟเวอร์ (Code.gs) ทำงานทั้งหมดในคำขอเดียว: บันทึกชีต -> สร้าง PDF -> ส่งอีเมล
-    // เนื่องจาก Apps Script เป็น request/response เดียว จึงไม่มีสัญญาณความคืบหน้าจริงระหว่างรอ
-    // จำลองการไล่ขั้นตอนให้ตรงกับลำดับการทำงานจริงฝั่งเซิร์ฟเวอร์ จนกว่าจะได้ผลลัพธ์จริง
     const cycleStartTimer = setTimeout(function() {
       setProcessingStep(steps, 'upload', 'done');
       cycleServerSteps(steps, ['save', 'pdf', 'email'], 1100);
@@ -2950,6 +3027,12 @@ function bindEvents() {
   document.getElementById('btnCloseForm').addEventListener('click', closeForm);
   document.getElementById('btnCancel').addEventListener('click', closeForm);
   document.getElementById('kaizenForm').addEventListener('submit', onSubmit);
+  document.getElementById('btnSaveDraft').addEventListener('click', function() {
+    if (isSubmitting) return;
+    submitAsDraft = true;
+    onSubmit(new Event('submit', { cancelable: true }));
+  });
+  document.getElementById('btnExportReport').addEventListener('click', showExportReport);
   document.getElementById('formModal').addEventListener('click', function(ev) {
     if (ev.target === this && !isSubmitting) closeForm();
   });
@@ -2987,6 +3070,11 @@ function bindEvents() {
   });
 
   document.getElementById('btnRefreshEmp').addEventListener('click', loadMyRecords);
+  const empYearSel = document.getElementById('empYearFilter');
+  if (empYearSel) empYearSel.addEventListener('change', function() {
+    empYearFilterValue = this.value;
+    renderEmpTable();
+  });
   document.getElementById('btnRefreshQueue').addEventListener('click', loadQueue);
   document.getElementById('btnRefreshHrDash').addEventListener('click', function() {
     loadHrDashboard(document.getElementById('hrDashYear').value);
@@ -3164,3 +3252,122 @@ window.addEventListener('beforeunload', function(e) {
     return e.returnValue;
   }
 });
+
+function adminAction_(action, question) {
+  Swal.fire({ title: question, icon: 'question', showCancelButton: true, confirmButtonText: 'ดำเนินการ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#1B6E4C', cancelButtonColor: '#8695B4' })
+    .then(function(r) {
+      if (!r.isConfirmed) return;
+      showLoading();
+      callAppsScript(action, { reviewerId: CURRENT_USER.id })
+        .then(function(res) { hideLoading(); if (res.success) showSuccess(res.message); else showError(res.message); })
+        .catch(function(err) { hideLoading(); showError(err); });
+    });
+}
+
+// ===== Export รายงานรวม (เลือกช่วงวัน/เดือน/ปี) =====
+function thDate_(iso) {
+  const p = String(iso).split('-');
+  return p.length === 3 ? (parseInt(p[2], 10) + ' ' + monthNamesTH[parseInt(p[1], 10) - 1] + ' ' + (parseInt(p[0], 10) + 543)) : iso;
+}
+
+function showExportReport() {
+  const y = new Date().getFullYear();
+  const today = y + '-' + String(new Date().getMonth() + 1).padStart(2, '0') + '-' + String(new Date().getDate()).padStart(2, '0');
+  const read = function(fmt) {
+    const from = document.getElementById('expFrom').value;
+    const to = document.getElementById('expTo').value;
+    if (!from || !to) { Swal.showValidationMessage('กรุณาเลือกวันที่เริ่มต้นและสิ้นสุด'); return false; }
+    if (from > to) { Swal.showValidationMessage('วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด'); return false; }
+    return { dateFrom: from, dateTo: to, status: document.getElementById('expStatus').value, fmt: fmt };
+  };
+  const html =
+    '<div class="grid grid-cols-2 gap-3 text-left" style="padding-top:4px;">' +
+    '<div><label class="text-xs font-semibold block mb-1">ตั้งแต่วันที่</label><input id="expFrom" type="date" class="input-field text-sm" value="' + y + '-01-01"></div>' +
+    '<div><label class="text-xs font-semibold block mb-1">ถึงวันที่</label><input id="expTo" type="date" class="input-field text-sm" value="' + today + '"></div>' +
+    '<div style="grid-column:1/-1;"><label class="text-xs font-semibold block mb-1">สถานะ</label><select id="expStatus" class="input-field text-sm"><option value="">ทั้งหมด</option>' +
+    [STATUS_PENDING_HEAD, STATUS_PENDING_DIRECTOR, STATUS_APPROVED, STATUS_REJECTED].map(function(s) { return '<option value="' + s + '">' + s + '</option>'; }).join('') +
+    '</select></div></div>';
+  Swal.fire({
+    title: '📥 Export รายงานรวม', html: html, width: '520px',
+    showDenyButton: true, showCancelButton: true,
+    confirmButtonText: '📊 Excel', denyButtonText: '🖨️ PDF', cancelButtonText: 'ยกเลิก',
+    confirmButtonColor: '#1B6E4C', denyButtonColor: '#3E6B84', cancelButtonColor: '#8695B4',
+    preConfirm: function() { return read('xlsx'); },
+    preDeny: function() { return read('pdf'); }
+  }).then(function(r) {
+    if (!r.value) return;
+    if (r.value.fmt === 'pdf') r.value.win = window.open('', '_blank');
+    runExportReport(r.value);
+  });
+}
+
+function runExportReport(p) {
+  showLoading();
+  callAppsScript('advancedSearch', { reviewerId: CURRENT_USER.id, dateFrom: p.dateFrom, dateTo: p.dateTo, status: p.status, sortBy: 'date', sortOrder: 'asc' })
+    .then(function(res) {
+      hideLoading();
+      if (!res.success) { if (p.win) p.win.close(); showError(res.message); return; }
+      const recs = res.records || [];
+      if (recs.length === 0) {
+        if (p.win) p.win.close(); Swal.fire({ icon: 'info', title: 'ไม่พบข้อมูลในช่วงวันที่ที่เลือก', confirmButtonColor: '#1B6E4C' }); return; }
+      if (p.fmt === 'pdf') exportReportPdf_(recs, p); else exportReportExcel_(recs, p);
+    })
+    .catch(function(err) { hideLoading(); if (p.win) p.win.close(); showError(err); });
+}
+
+function reportCats_(r) {
+  return Object.keys(r.categories || {}).filter(function(k) { return r.categories[k] && CATEGORIES[k]; }).map(function(k) { return CATEGORIES[k]; }).join(', ');
+}
+
+function reportSummary_(recs) {
+  const m = {};
+  recs.forEach(function(r) {
+    const d = r.department || 'ไม่ระบุ';
+    if (!m[d]) m[d] = { total: 0, approved: 0, pending: 0, rejected: 0 };
+    m[d].total++;
+    if (r.status === STATUS_APPROVED) m[d].approved++;
+    else if (r.status === STATUS_REJECTED) m[d].rejected++;
+    else m[d].pending++;
+  });
+  return m;
+}
+
+function exportReportExcel_(recs, p) {
+  if (typeof XLSX === 'undefined') { showError('ไม่สามารถโหลดไลบรารี Excel ได้'); return; }
+  const aoa = [['รหัส Kaizen', 'วันที่', 'รหัสพนักงาน', 'ชื่อ-สกุล', 'แผนก', 'หัวข้อ', 'ประเภท', 'หมวดหมู่', 'สถานะ', 'ผู้ตรวจ', 'วันที่ตรวจ', 'เหตุผลตีกลับ', 'ลิงก์ฟอร์ม PDF']];
+  recs.forEach(function(r) {
+    aoa.push([r.id, r.dateDisplay, r.empId, r.name, r.department, r.title, getTypeLabel(r.kaizenType), reportCats_(r), r.status, r.reviewedBy || '', r.reviewedDate || '', r.rejectReason || '', r.formPdfUrl || '']);
+  });
+  const sum = reportSummary_(recs);
+  const aoa2 = [['แผนก', 'ทั้งหมด', 'ผ่าน', 'รอตรวจ', 'ตีกลับ']];
+  Object.keys(sum).sort().forEach(function(d) { aoa2.push([d, sum[d].total, sum[d].approved, sum[d].pending, sum[d].rejected]); });
+  const ws1 = XLSX.utils.aoa_to_sheet(aoa);
+  ws1['!cols'] = [{ wch: 20 }, { wch: 14 }, { wch: 12 }, { wch: 24 }, { wch: 20 }, { wch: 40 }, { wch: 22 }, { wch: 30 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 30 }, { wch: 40 }];
+  const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+  ws2['!cols'] = [{ wch: 28 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws1, 'รายการ Kaizen');
+  XLSX.utils.book_append_sheet(wb, ws2, 'สรุปรายแผนก');
+  XLSX.writeFile(wb, 'Kaizen_Report_' + p.dateFrom + '_' + p.dateTo + '.xlsx');
+}
+
+function exportReportPdf_(recs, p) {
+  const sum = reportSummary_(recs);
+  const sumRows = Object.keys(sum).sort().map(function(d) {
+    return '<tr><td>' + escapeHtml(d) + '</td><td>' + sum[d].total + '</td><td>' + sum[d].approved + '</td><td>' + sum[d].pending + '</td><td>' + sum[d].rejected + '</td></tr>';
+  }).join('');
+  const rows = recs.map(function(r, i) {
+    return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(r.id) + '</td><td>' + escapeHtml(r.dateDisplay) + '</td><td>' + escapeHtml(r.name) + '</td><td>' + escapeHtml(r.department) + '</td><td>' + escapeHtml(r.title) + '</td><td>' + escapeHtml(getTypeLabel(r.kaizenType)) + '</td><td>' + escapeHtml(r.status) + '</td></tr>';
+  }).join('');
+  const html = '<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>รายงานรวม Kaizen</title>' +
+    '<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">' +
+    '<style>@page{size:A4 landscape;margin:12mm}body{font-family:Sarabun,sans-serif;font-size:12px;color:#111}h2{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef8f3}</style></head><body>' +
+    '<h2>รายงานรวม Kaizen — บริษัท บิทไว้ส์ (ประเทศไทย) จำกัด</h2>' +
+    '<div>ช่วงวันที่ ' + thDate_(p.dateFrom) + ' ถึง ' + thDate_(p.dateTo) + (p.status ? ' · สถานะ: ' + escapeHtml(p.status) : '') + ' · รวม ' + recs.length + ' รายการ</div>' +
+    '<table style="width:auto;min-width:50%"><tr><th>แผนก</th><th>ทั้งหมด</th><th>ผ่าน</th><th>รอตรวจ</th><th>ตีกลับ</th></tr>' + sumRows + '</table>' +
+    '<table><tr><th>#</th><th>รหัส</th><th>วันที่</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>หัวข้อ</th><th>ประเภท</th><th>สถานะ</th></tr>' + rows + '</table></body></html>';
+  const w = p.win || window.open('', '_blank');
+  if (!w) { Swal.fire({ icon: 'warning', title: 'เบราว์เซอร์บล็อกหน้าต่างใหม่', text: 'กรุณาอนุญาต Pop-up แล้วลองอีกครั้ง', confirmButtonColor: '#1B6E4C' }); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(function() { w.focus(); w.print(); }, 700);
+}

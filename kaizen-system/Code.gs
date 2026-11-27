@@ -9,8 +9,10 @@ const CONFIG = {
   HISTORY_SHEET: 'History',
   COMMENT_SHEET: 'Comments',
   PROGRESS_SHEET: 'MonthlyProgress',
+  ARCHIVE_SHEET: 'YearArchive',
+  DONE_YEAR_PROP: 'DONE_COLUMN_BEYEAR',
 
-  TIMEZONE: 'Asia/Bangkok', // ใช้ทุกจุดที่เกี่ยวกับวันที่/เวลา ไม่พึ่งค่า Time zone ของโปรเจกต์
+  TIMEZONE: 'Asia/Bangkok',
 
   TARGET_DEFAULT: 6,
   TARGET_EXEMPT: 4,
@@ -47,6 +49,8 @@ const CONFIG = {
   STATUS_PENDING_DIRECTOR: 'รอผู้จัดการตรวจ',
   STATUS_APPROVED: 'ผ่าน',
   STATUS_REJECTED: 'ตีกลับ',
+  STATUS_DRAFT: 'ฉบับร่าง',
+  REMINDER_DAYS: 3,
 
   COMPANY_NAME: 'บริษัท บิทไว้ส์ (ประเทศไทย) จำกัด',
   FORM_CODE: 'F-Hr-45 Rev.1',
@@ -211,6 +215,18 @@ function doPost(e) {
         break;
       case 'deleteEmployeeRecord':
         result = deleteEmployeeRecord(params.payload);
+        break;
+      case 'getYearStatus':
+        result = getYearStatus(params.payload);
+        break;
+      case 'setupReminderTriggers':
+        result = setupReminderTriggersApi(params.payload);
+        break;
+      case 'runRemindersNow':
+        result = runRemindersNow(params.payload);
+        break;
+      case 'startNewYear':
+        result = startNewYear(params.payload);
         break;
       default:
         result = { success: false, message: 'ไม่รู้จัก action: ' + action };
@@ -389,6 +405,158 @@ function resolveDoneCount_(doneCount, computedCount) {
 //          ยอดที่กรอกมือใน MonthlyProgress )
 function computeDoneCount_(doneColumn, approvedCount, manualProgressTotal) {
   return resolveDoneCount_(doneColumn, Math.max(Number(approvedCount) || 0, Number(manualProgressTotal) || 0));
+}
+
+// ================= ระบบปิดปี / เริ่มนับปีใหม่ =================
+// หลักการ: ข้อมูล Kaizen (ชีต Data) เก็บทุกปีไว้เสมอ และนับแยกตามปี พ.ศ. จากวันที่ของรายการ
+// ส่วนคอลัมน์ Done ใน HR_Employees เป็นค่า "ปีเดียว" จึงผูกไว้กับปีที่เก็บใน Script Property
+// เมื่อขึ้นปีใหม่ ค่า Done จะไม่ถูกนำไปนับกับปีใหม่ และผู้จัดการกด "ปิดปีเก่า" เพื่อเก็บสรุปลงชีต YearArchive
+
+function getDoneColumnYear_() {
+  const props = PropertiesService.getScriptProperties();
+  let y = parseInt(props.getProperty(CONFIG.DONE_YEAR_PROP) || '0', 10);
+  if (!y) {
+    y = getNowBEYear_();
+    props.setProperty(CONFIG.DONE_YEAR_PROP, String(y));
+  }
+  return y;
+}
+
+function getBEYearOfDate_(dateObj) {
+  // ใช้เวลาไทยเสมอ (กัน 1 ม.ค. ถูกนับเป็นปีก่อนเมื่อ Time zone ของโปรเจกต์ไม่ใช่ Asia/Bangkok)
+  return parseInt(Utilities.formatDate(dateObj, CONFIG.TIMEZONE, 'yyyy'), 10) + 543;
+}
+
+function ensureArchiveSheet_() {
+  const ss = getSS_();
+  let sh = ss.getSheetByName(CONFIG.ARCHIVE_SHEET);
+  if (!sh) sh = ss.insertSheet(CONFIG.ARCHIVE_SHEET);
+  const headers = ['BEYear', 'EmpID', 'Name', 'Department', 'Position', 'Target', 'DoneColumn', 'ApprovedCount', 'ManualTotal', 'FinalTotal', 'ArchivedAt'];
+  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  return sh;
+}
+
+function getArchivedYears_() {
+  const sh = getSS_().getSheetByName(CONFIG.ARCHIVE_SHEET);
+  const set = {};
+  if (!sh || sh.getLastRow() < 2) return set;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) {
+    const y = Number(r[0]);
+    if (y) set[y] = true;
+  });
+  return set;
+}
+
+function getYearArchiveMap_(beYear) {
+  const map = {};
+  const sh = getSS_().getSheetByName(CONFIG.ARCHIVE_SHEET);
+  if (!sh || sh.getLastRow() < 2) return map;
+  const values = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  values.forEach(function (row) {
+    if (Number(row[0]) !== Number(beYear)) return;
+    const id = normalizeEmpId_(row[1]);
+    if (!id) return;
+    map[id] = {
+      target: (row[5] === '' || row[5] === null || isNaN(Number(row[5]))) ? null : Number(row[5]),
+      total: Number(row[9]) || 0
+    };
+  });
+  return map;
+}
+
+// คืนฟังก์ชันที่บอก "เป้าหมาย" และ "ค่า Done ที่ใช้เป็นฐาน" ของพนักงานในปีที่ระบุ
+function makeYearResolver_(targetYear) {
+  const doneYear = getDoneColumnYear_();
+  const isDoneYear = Number(targetYear) === doneYear;
+  const archive = isDoneYear ? {} : getYearArchiveMap_(targetYear);
+  return function (emp) {
+    if (isDoneYear) return { doneColumn: (typeof emp.doneCount === 'number') ? emp.doneCount : null, target: emp.target };
+    const a = archive[emp.empId];
+    if (a) return { doneColumn: a.total, target: (a.target !== null ? a.target : emp.target) };
+    return { doneColumn: null, target: emp.target };
+  };
+}
+
+function getYearStatus(payload) {
+  try {
+    const nowBE = getNowBEYear_();
+    const doneYear = getDoneColumnYear_();
+    return {
+      success: true,
+      nowBEYear: nowBE,
+      doneColumnYear: doneYear,
+      needsRollover: nowBE > doneYear,
+      archivedYears: Object.keys(getArchivedYears_()).map(Number).sort(function (a, b) { return b - a; })
+    };
+  } catch (e) {
+    return { success: false, message: e.message };
+  }
+}
+
+function startNewYear(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    payload = payload || {};
+    const reviewer = isAuthorizedManager_(payload.reviewerId);
+    if (!reviewer || (reviewer.approverType || []).indexOf('ผู้จัดการ') === -1) {
+      throw new Error('เฉพาะผู้จัดการเท่านั้นที่มีสิทธิ์ปิดปีและเริ่มนับปีใหม่');
+    }
+
+    const nowBE = getNowBEYear_();
+    const closingYear = getDoneColumnYear_();
+    if (nowBE <= closingYear) {
+      throw new Error('ยังไม่ถึงปีใหม่ (ปีปัจจุบัน พ.ศ. ' + nowBE + ' เป็นปีที่กำลังนับอยู่แล้ว)');
+    }
+
+    clearKaizenCache_();
+    const archived = getArchivedYears_();
+    let archivedCount = 0;
+
+    if (!archived[closingYear]) {
+      const employees = getEmployees();
+      const approvedMap = getApprovedCountMap_(closingYear, getKaizenRecords());
+      const progressMap = getProgressMap_(closingYear);
+      const now = new Date();
+      const rows = employees.map(function (e) {
+        const approved = approvedMap[e.empId] || 0;
+        const manual = (progressMap[e.empId] || { total: 0 }).total || 0;
+        const doneCol = (typeof e.doneCount === 'number') ? e.doneCount : null;
+        const finalTotal = computeDoneCount_(doneCol, approved, manual);
+        return [closingYear, e.empId, e.name, e.department, e.position, e.target,
+          doneCol === null ? '' : doneCol, approved, manual, finalTotal, now];
+      });
+      if (rows.length > 0) {
+        const ash = ensureArchiveSheet_();
+        ash.getRange(ash.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+      }
+      archivedCount = rows.length;
+    }
+
+    // ล้างคอลัมน์ Done ใน HR_Employees เพื่อเริ่มนับใหม่
+    const sh = getHrEmployeeSheet_();
+    const lastRow = sh.getLastRow();
+    if (lastRow >= 1) {
+      const headerRow = sh.getRange(1, 1, 1, 11).getValues()[0];
+      const isHeader = headerRow.some(function (h) { return String(h).trim() === 'EmpID' || String(h).trim() === 'Name'; });
+      const startRow = isHeader ? 2 : 1;
+      const n = lastRow - startRow + 1;
+      if (n > 0) sh.getRange(startRow, HR_EMP_COL.DONE, n, 1).clearContent();
+    }
+
+    PropertiesService.getScriptProperties().setProperty(CONFIG.DONE_YEAR_PROP, String(nowBE));
+    clearKaizenCache_();
+
+    return {
+      success: true,
+      message: 'ปิดปี พ.ศ. ' + closingYear + ' เรียบร้อย (เก็บสรุป ' + archivedCount + ' คนลงชีต ' + CONFIG.ARCHIVE_SHEET +
+        ') และเริ่มนับปี พ.ศ. ' + nowBE + ' ใหม่ — ข้อมูล Kaizen เดิมทั้งหมดยังอยู่ครบ'
+    };
+  } catch (err) {
+    return { success: false, message: err.message };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getApprovedCountMap_(beYear, records) {
@@ -1018,7 +1186,7 @@ function getEmployeeKaizenHistory(payload) {
     if (!empId) throw new Error('กรุณาระบุรหัสพนักงาน');
 
     const allRecords = getKaizenRecords();
-    let filtered = allRecords.filter(r => r.empId === normalizeEmpId_(empId));
+    let filtered = allRecords.filter(r => r.empId === normalizeEmpId_(empId) && r.status !== CONFIG.STATUS_DRAFT);
 
     if (beYear) {
       filtered = filtered.filter(r => r.beYear === Number(beYear));
@@ -1148,14 +1316,14 @@ function addKaizenRecordWithMultipleFiles(payload) {
       throw new Error('กรุณากรอกข้อมูลพนักงานและหัวข้อ Kaizen ให้ครบถ้วน');
     }
 
-    if (!payload.kaizenType) {
+    if (!payload.isDraft && !payload.kaizenType) {
       throw new Error('กรุณาเลือกประเภท Kaizen');
     }
 
-    if (!String(payload.detail || '').trim()) {
+    if (!payload.isDraft && !String(payload.detail || '').trim()) {
       throw new Error('กรุณากรอกผลลัพธ์ (ทำแล้วดีขึ้นอย่างไร)');
     }
-    if (!payload.categories || Object.keys(payload.categories).filter(function (k) { return payload.categories[k]; }).length === 0) {
+    if (!payload.isDraft && (!payload.categories || Object.keys(payload.categories).filter(function (k) { return payload.categories[k]; }).length === 0)) {
       throw new Error('กรุณาเลือกหมวดหมู่อย่างน้อย 1 หมวดหมู่');
     }
     if (String(payload.title).length > 200) {
@@ -1193,7 +1361,7 @@ function addKaizenRecordWithMultipleFiles(payload) {
       throw new Error('รูปแบบวันที่ไม่ถูกต้อง');
     }
 
-    const beYear = dateObj.getFullYear() + 543;
+    const beYear = getBEYearOfDate_(dateObj);
     const categories = payload.categories || {};
     const categoriesJson = JSON.stringify(categories);
 
@@ -1247,7 +1415,7 @@ function addKaizenRecordWithMultipleFiles(payload) {
         payload.detail || '',
         '', '', '', new Date(), categoriesJson,
         '', '',
-        CONFIG.STATUS_PENDING_HEAD,
+        payload.isDraft ? CONFIG.STATUS_DRAFT : CONFIG.STATUS_PENDING_HEAD,
         !!categories.P, !!categories.D, !!categories.E, !!categories.S,
         !!categories.Q, !!categories.E2, !!categories.C, !!categories.M,
         '', '', '', '', beforeImageUrl, afterImageUrl,
@@ -1264,13 +1432,14 @@ function addKaizenRecordWithMultipleFiles(payload) {
         categories: categories, beforeProblem: payload.beforeProblem, afterSolution: payload.afterSolution,
         files: fileUrls, kaizenType: payload.kaizenType
       };
-      saveVersionHistory_(newId, newRowIndex, 'CREATE', null, historyData, payload.empId, payload.name);
+      saveVersionHistory_(newId, newRowIndex, (payload.isDraft ? 'DRAFT_SAVE' : 'CREATE'), null, historyData, payload.empId, payload.name);
 
       clearKaizenCache_();
     } finally {
       lock.releaseLock();
     }
 
+    if (payload.isDraft) return { success: true, id: newId, message: 'บันทึกฉบับร่างเรียบร้อยแล้ว รหัส ' + newId, fileUrls: fileUrls, fileErrors: fileErrors };
     const recordForPdf = {
       id: newId,
       dateDisplay: toBEDateString_(dateObj),
@@ -1941,8 +2110,9 @@ function getMyRecords(empId) {
     const emp = getEmployees().find(e => e.empId === id);
     const approvedThisYear = records.filter(r => r.beYear === nowBE && r.status === CONFIG.STATUS_APPROVED).length;
     const prog = getProgressMap_(nowBE)[id];
-    const doneCount = computeDoneCount_(emp ? emp.doneCount : null, approvedThisYear, prog ? prog.total : 0);
-    return { success: true, records: records, beYear: nowBE, doneCount: doneCount, target: emp ? emp.target : null };
+    const yr = emp ? makeYearResolver_(nowBE)(emp) : { doneColumn: null, target: null };
+    const doneCount = computeDoneCount_(yr.doneColumn, approvedThisYear, prog ? prog.total : 0);
+    return { success: true, records: records, beYear: nowBE, doneCount: doneCount, target: emp ? yr.target : null };
   } catch (err) {
     return { success: false, message: err.message };
   }
@@ -1980,7 +2150,7 @@ function getReviewQueue(reviewerId, options) {
       scope = 'all'; // ค่าเริ่มต้นแสดงทุกแผนก เพื่อให้หัวหน้าแผนกทุกคนตรวจสอบรายการแรกได้ทันที
     }
 
-    let records = allRecords.slice();
+    let records = allRecords.filter(function (r) { return r.status !== CONFIG.STATUS_DRAFT; });
 
     if (keyword) {
       records = records.filter(function (r) {
@@ -2024,12 +2194,17 @@ function resubmitKaizenRecord(payload) {
     const kaizenId = payload.id || payload.kaizenId;
 
     if (!payload.title) throw new Error('กรุณากรอกหัวข้อ Kaizen');
-    if (!payload.kaizenType) throw new Error('กรุณาเลือกประเภท Kaizen');
+    if (!payload.isDraft && !payload.kaizenType) throw new Error('กรุณาเลือกประเภท Kaizen');
 
     const categories = payload.categories || {};
+    if (!payload.isDraft) {
+      if (!String(payload.detail || '').trim()) throw new Error('กรุณากรอกผลลัพธ์ (ทำแล้วดีขึ้นอย่างไร)');
+      if (!Object.keys(categories).some(function (k) { return categories[k]; })) throw new Error('กรุณาเลือกหมวดหมู่อย่างน้อย 1 หมวดหมู่');
+    }
     const categoriesJson = JSON.stringify(categories);
 
     let sh, idCell, fileUrls = [], beforeImageUrl = '', afterImageUrl = '', fileErrors = [];
+    let wasDraft = false;
 
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
@@ -2051,7 +2226,8 @@ function resubmitKaizenRecord(payload) {
 
       idCell = sh.getRange(rowIndex, 1).getValue();
       const curStatus = String(sh.getRange(rowIndex, 15).getValue() || '').trim();
-      if (curStatus !== CONFIG.STATUS_REJECTED) throw new Error('แก้ไขและส่งใหม่ได้เฉพาะรายการที่ถูกตีกลับเท่านั้น');
+      wasDraft = curStatus === CONFIG.STATUS_DRAFT;
+      if (curStatus !== CONFIG.STATUS_REJECTED && !wasDraft) throw new Error('แก้ไขและส่งใหม่ได้เฉพาะรายการที่ถูกตีกลับหรือฉบับร่างเท่านั้น');
       const oldData = getKaizenRecordById_(idCell);
 
       if (payload.date) { const nd = parseDatePayload_(payload.date); if (nd) sh.getRange(rowIndex, 2).setValue(nd); }
@@ -2059,7 +2235,8 @@ function resubmitKaizenRecord(payload) {
       sh.getRange(rowIndex, 7).setValue(payload.detail || '');
       sh.getRange(rowIndex, 30, 1, 2).setValues([[payload.beforeProblem || '', payload.afterSolution || '']]);
       sh.getRange(rowIndex, 12).setValue(categoriesJson);
-      sh.getRange(rowIndex, 15).setValue(CONFIG.STATUS_PENDING_HEAD);
+      sh.getRange(rowIndex, 15).setValue(payload.isDraft ? CONFIG.STATUS_DRAFT : CONFIG.STATUS_PENDING_HEAD);
+      sh.getRange(rowIndex, DATA_COL.TIMESTAMP).setValue(new Date());
       sh.getRange(rowIndex, 16, 1, 8).setValues([[
         !!categories.P, !!categories.D, !!categories.E, !!categories.S,
         !!categories.Q, !!categories.E2, !!categories.C, !!categories.M
@@ -2070,6 +2247,13 @@ function resubmitKaizenRecord(payload) {
 
       if (Array.isArray(payload.existingFileUrls)) {
         fileUrls = payload.existingFileUrls.filter(Boolean);
+        try {
+          const oldRaw = sh.getRange(rowIndex, 32).getValue();
+          const oldArr = oldRaw ? JSON.parse(oldRaw) : [];
+          if (Array.isArray(oldArr)) {
+            oldArr.forEach(function (u) { if (u && fileUrls.indexOf(u) === -1) trashDriveFileByUrl_(u); });
+          }
+        } catch (e) {}
       } else {
         try {
           const existingFileUrlsRaw = sh.getRange(rowIndex, 32).getValue();
@@ -2148,6 +2332,7 @@ function resubmitKaizenRecord(payload) {
       kaizenType: payload.kaizenType || ''
     };
 
+    if (payload.isDraft) return { success: true, message: 'บันทึกฉบับร่างเรียบร้อยแล้ว', fileUrls: fileUrls, fileErrors: fileErrors };
     let formPdfUrl = '';
     try {
       formPdfUrl = generateAndSaveKaizenPdf_(recordForPdf);
@@ -2159,7 +2344,7 @@ function resubmitKaizenRecord(payload) {
     } catch (pdfErr) {}
 
     try {
-      sendKaizenEmail_('resubmitted', recordForPdf);
+      sendKaizenEmail_(wasDraft ? 'submitted' : 'resubmitted', recordForPdf);
     } catch (mailErr) {}
 
     return {
@@ -2413,7 +2598,7 @@ function addKaizenRecordByManager(payload) {
       throw new Error('รูปแบบวันที่ไม่ถูกต้อง');
     }
 
-    const beYear = dateObj.getFullYear() + 543;
+    const beYear = getBEYearOfDate_(dateObj);
     const categories = payload.categories || {};
     const categoriesJson = JSON.stringify(categories);
 
@@ -2608,14 +2793,16 @@ function getEmployeesForManager(reviewerId, beYear) {
     });
 
     const progressMapEM = getProgressMap_(targetYear);
+    const resolveYearEM = makeYearResolver_(targetYear);
     let achievedCount = 0;
     employees = employees.map(function (e) {
       const computedCount = countByEmp[e.empId] || 0;
-      const count = computeDoneCount_(targetYear === nowBEYear ? e.doneCount : null, computedCount, (progressMapEM[e.empId] || { total: 0 }).total);
+      const yrEM = resolveYearEM(e);
+      const count = computeDoneCount_(yrEM.doneColumn, computedCount, (progressMapEM[e.empId] || { total: 0 }).total);
       const submitted = submittedByEmp[e.empId] || 0;
       const pending = pendingByEmp[e.empId] || 0;
       const rejected = rejectedByEmp[e.empId] || 0;
-      const target = (typeof e.target === 'number') ? e.target : getTargetForPosition_(e.position);
+      const target = (typeof yrEM.target === 'number') ? yrEM.target : getTargetForPosition_(e.position);
       const achieved = count >= target;
       const percent = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 100;
       if (achieved) achievedCount++;
@@ -2696,6 +2883,7 @@ function getMonthlyProgressForManager(reviewerId, beYear) {
 
     const yearsSet = {};
     yearsSet[nowBEYear] = true;
+    try { getKaizenRecords().forEach(r => { if (r.beYear) yearsSet[r.beYear] = true; }); } catch (e) {}
     try {
       const sh = getOrCreateProgressSheet_();
       const lastRow = sh.getLastRow();
@@ -2709,15 +2897,17 @@ function getMonthlyProgressForManager(reviewerId, beYear) {
 
     const plantsSet = {};
     const deptsSet = {};
+    const resolveYearMP = makeYearResolver_(targetYear);
 
     let achievedCount = 0;
     employees = employees.map(function (e) {
-      const target = (typeof e.target === 'number' && e.target !== null) ? e.target : getTargetForPosition_(e.position);
+      const yrMP = resolveYearMP(e);
+      const target = (typeof yrMP.target === 'number' && yrMP.target !== null) ? yrMP.target : getTargetForPosition_(e.position);
       const prog = progressMap[e.empId] || { monthly: {}, total: 0 };
       const manualTotal = prog.total || 0;
       const approvedCount = approvedMap[e.empId] || 0;
-      const doneColumn = (typeof e.doneCount === 'number') ? e.doneCount : null;
-      const total = computeDoneCount_(targetYear === nowBEYear ? doneColumn : null, approvedCount, manualTotal);
+      const doneColumn = yrMP.doneColumn;
+      const total = computeDoneCount_(doneColumn, approvedCount, manualTotal);
       const achieved = total >= target;
       const percent = target > 0 ? Math.min(100, Math.round((total / target) * 100)) : 100;
       const thisMonthCount = (prog.monthly && prog.monthly[currentMonth]) ? prog.monthly[currentMonth] : 0;
@@ -2881,6 +3071,7 @@ function getDashboardData(beYear, department) {
       if (r.beYear !== targetYear) return;
       if (department && normalizeDept_(r.department) !== normalizeDept_(department)) return;
 
+      if (r.status === CONFIG.STATUS_DRAFT) return;
       statusCounts.total++;
       if (r.status === CONFIG.STATUS_APPROVED) {
         statusCounts.approved++;
@@ -2928,6 +3119,7 @@ function getDashboardData(beYear, department) {
     let achievedCount = 0;
     let submittedApprovedCount = 0;
     const progressMap = getProgressMap_(targetYear);
+    const resolveYearDB = makeYearResolver_(targetYear);
     let totalKaizenThisYear = 0;
     let totalTargetSum = 0;
     let totalDoneSum = 0;
@@ -2936,8 +3128,9 @@ function getDashboardData(beYear, department) {
     const employeeRows = employees.map(function (emp) {
       const computedCount = countByEmp[emp.empId] || 0;
       const progTotal = (progressMap[emp.empId] || { total: 0 }).total;
-      const count = computeDoneCount_(targetYear === nowBEYear ? emp.doneCount : null, computedCount, progTotal);
-      const target = (typeof emp.target === 'number') ? emp.target : getTargetForPosition_(emp.position);
+      const yrDB = resolveYearDB(emp);
+      const count = computeDoneCount_(yrDB.doneColumn, computedCount, progTotal);
+      const target = (typeof yrDB.target === 'number') ? yrDB.target : getTargetForPosition_(emp.position);
       const achieved = count >= target;
       const percent = target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 100;
 
@@ -3021,7 +3214,7 @@ function advancedSearch(payload) {
   try {
     const allRecords = getKaizenRecords();
     if (!isAuthorizedManager_(payload && payload.reviewerId)) throw new Error('ไม่มีสิทธิ์ค้นหาข้อมูลนี้');
-    let filtered = allRecords;
+    let filtered = allRecords.filter(function (r) { return r.status !== CONFIG.STATUS_DRAFT; });
 
     if (payload.keyword) {
       const keyword = String(payload.keyword).toLowerCase().trim();
@@ -3115,6 +3308,7 @@ function setupDatabase() {
       CONFIG.HISTORY_SHEET,
       CONFIG.COMMENT_SHEET,
       CONFIG.PROGRESS_SHEET,
+      CONFIG.ARCHIVE_SHEET,
       'EmailLog'
     ];
 
@@ -3126,6 +3320,7 @@ function setupDatabase() {
     });
 
     try { ensureEmailLogSheet_(); } catch (e) {}
+    try { ensureArchiveSheet_(); } catch (e) {}
 
     const dataSheet = ss.getSheetByName(CONFIG.DATA_SHEET);
     const lastCol = dataSheet.getLastColumn();
@@ -3684,4 +3879,112 @@ function writeFormPdfUrl_(sh, fallbackRow, kaizenId, newUrl) {
   const old = String(sh.getRange(row, DATA_COL.FORM_PDF_URL).getValue() || '').trim();
   sh.getRange(row, DATA_COL.FORM_PDF_URL).setValue(newUrl);
   if (old && old !== newUrl) trashDriveFileByUrl_(old);
+}
+
+// ================= แจ้งเตือนอัตโนมัติทางอีเมล =================
+function requireDirector_(payload) {
+  const r = isAuthorizedManager_(payload && payload.reviewerId);
+  if (!r || (r.approverType || []).indexOf('ผู้จัดการ') === -1) throw new Error('เฉพาะผู้จัดการเท่านั้นที่มีสิทธิ์');
+  return r;
+}
+
+function sendDigest_(type, toList, subject, intro, recs) {
+  toList = toList.filter(isValidEmail_).filter(function (e, i, a) { return a.indexOf(e) === i; });
+  if (!toList.length || !recs.length) return 0;
+  const rows = recs.slice(0, 50).map(function (r) {
+    return '<tr><td>' + escapeHtmlServer_(r.id) + '</td><td>' + escapeHtmlServer_(r.name) + '</td><td>' + escapeHtmlServer_(r.title) + '</td><td>' + escapeHtmlServer_(r.dateDisplay) + '</td></tr>';
+  }).join('');
+  const appUrl = getAppUrl_();
+  const html = '<div style="font-family:Sarabun,Tahoma,sans-serif;max-width:640px;margin:0 auto;padding:16px;">' +
+    '<h3 style="color:#1B6E4C;">' + escapeHtmlServer_(subject) + '</h3><p>' + escapeHtmlServer_(intro) + '</p>' +
+    '<table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:13px;">' +
+    '<tr style="background:#eef8f3;"><th>รหัส</th><th>ผู้ส่ง</th><th>หัวข้อ</th><th>วันที่</th></tr>' + rows + '</table>' +
+    (recs.length > 50 ? '<p>และอีก ' + (recs.length - 50) + ' รายการ</p>' : '') +
+    (appUrl && appUrl !== '#' ? '<p><a href="' + appUrl + '">เปิดระบบ Kaizen</a></p>' : '') + '</div>';
+  try {
+    MailApp.sendEmail({ to: toList.join(','), subject: subject, htmlBody: html, name: CONFIG.EMAIL_SENDER_NAME });
+    logEmailAttempt_(type, '-', toList, 'SENT', '');
+  } catch (e) {
+    logEmailAttempt_(type, '-', toList, 'FAILED', e.message);
+  }
+  return recs.length;
+}
+
+// เตือนรายการค้างตรวจ (หัวหน้าแผนก/ผู้จัดการ) และฉบับร่างที่ยังไม่ส่ง (พนักงาน) — ตั้งให้รันทุกวัน
+function sendPendingReminders() {
+  if (!CONFIG.EMAIL_ENABLED) return;
+  const limit = Date.now() - CONFIG.REMINDER_DAYS * 86400000;
+  const isOld = function (r) {
+    const t = new Date(String(r.timestamp).replace(' ', 'T') + ':00+07:00').getTime();
+    return isNaN(t) || t <= limit;
+  };
+  const recs = getKaizenRecords();
+  const managers = getManagers().managers || [];
+  const mails = function (type) {
+    return managers.filter(function (m) { return (m.approverType || []).indexOf(type) > -1; }).map(function (m) { return m.email; });
+  };
+  const days = CONFIG.REMINDER_DAYS;
+  const ph = recs.filter(function (r) { return r.status === CONFIG.STATUS_PENDING_HEAD && isOld(r); });
+  const pd = recs.filter(function (r) { return r.status === CONFIG.STATUS_PENDING_DIRECTOR && isOld(r); });
+  sendDigest_('reminder_head', mails('หัวหน้าแผนก'), '[เตือน] Kaizen ค้างรอหัวหน้าแผนกตรวจ ' + ph.length + ' รายการ', 'รายการต่อไปนี้ค้างตรวจเกิน ' + days + ' วัน', ph);
+  sendDigest_('reminder_director', mails('ผู้จัดการ'), '[เตือน] Kaizen ค้างรอผู้จัดการตรวจ ' + pd.length + ' รายการ', 'รายการต่อไปนี้ค้างตรวจเกิน ' + days + ' วัน', pd);
+  const byEmp = {};
+  recs.filter(function (r) { return r.status === CONFIG.STATUS_DRAFT && isOld(r); })
+    .forEach(function (r) { (byEmp[r.empId] = byEmp[r.empId] || []).push(r); });
+  Object.keys(byEmp).forEach(function (id) {
+    sendDigest_('reminder_draft', [getEmployeeEmailById_(id)], '[เตือน] คุณมี Kaizen ฉบับร่างที่ยังไม่ได้ส่ง ' + byEmp[id].length + ' รายการ', 'กรุณาเข้าระบบเพื่อตรวจสอบและกดส่งฉบับร่างเหล่านี้', byEmp[id]);
+  });
+}
+
+// เตือนพนักงานที่ยังไม่ถึงเป้าหมาย — ตั้งให้รันทุกวันที่ 1 ของเดือน
+function sendTargetReminders() {
+  if (!CONFIG.EMAIL_ENABLED) return;
+  const y = getNowBEYear_();
+  const resolve = makeYearResolver_(y);
+  const approved = getApprovedCountMap_(y);
+  const prog = getProgressMap_(y);
+  const appUrl = getAppUrl_();
+  getEmployees().forEach(function (e) {
+    if (!isValidEmail_(e.email)) return;
+    if (MailApp.getRemainingDailyQuota() < 1) return;
+    const yr = resolve(e);
+    const target = (typeof yr.target === 'number') ? yr.target : getTargetForPosition_(e.position);
+    if (target <= 0) return;
+    const done = computeDoneCount_(yr.doneColumn, approved[e.empId] || 0, (prog[e.empId] || { total: 0 }).total);
+    if (done >= target) return;
+    const html = '<div style="font-family:Sarabun,Tahoma,sans-serif;max-width:560px;margin:0 auto;padding:16px;">' +
+      '<h3 style="color:#1B6E4C;">แจ้งเตือนความคืบหน้า Kaizen ปี ' + y + '</h3>' +
+      '<p>คุณ' + escapeHtmlServer_(e.name) + ' ทำ Kaizen ได้ <b>' + done + ' / ' + target + '</b> เรื่อง (เหลืออีก ' + (target - done) + ' เรื่อง)</p>' +
+      (appUrl && appUrl !== '#' ? '<p><a href="' + appUrl + '">เปิดระบบ Kaizen</a></p>' : '') + '</div>';
+    try {
+      MailApp.sendEmail({ to: e.email, subject: '[เตือน] ความคืบหน้า Kaizen ' + done + '/' + target, htmlBody: html, name: CONFIG.EMAIL_SENDER_NAME });
+      logEmailAttempt_('reminder_target', '-', [e.email], 'SENT', '');
+    } catch (err) {
+      logEmailAttempt_('reminder_target', '-', [e.email], 'FAILED', err.message);
+    }
+  });
+}
+
+function setupReminderTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['sendPendingReminders', 'sendTargetReminders'].indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('sendPendingReminders').timeBased().everyDays(1).atHour(8).inTimezone(CONFIG.TIMEZONE).create();
+  ScriptApp.newTrigger('sendTargetReminders').timeBased().onMonthDay(1).atHour(8).inTimezone(CONFIG.TIMEZONE).create();
+}
+
+function setupReminderTriggersApi(payload) {
+  try {
+    requireDirector_(payload);
+    setupReminderTriggers();
+    return { success: true, message: 'ตั้งเวลาแจ้งเตือนแล้ว: ค้างตรวจ/ฉบับร่าง ทุกวัน 08:00 และความคืบหน้าเป้าหมาย ทุกวันที่ 1 ของเดือน' };
+  } catch (e) { return { success: false, message: e.message }; }
+}
+
+function runRemindersNow(payload) {
+  try {
+    requireDirector_(payload);
+    sendPendingReminders();
+    return { success: true, message: 'ส่งอีเมลแจ้งเตือนรายการค้างแล้ว (ดูผลที่ "ตรวจสอบอีเมล")' };
+  } catch (e) { return { success: false, message: e.message }; }
 }

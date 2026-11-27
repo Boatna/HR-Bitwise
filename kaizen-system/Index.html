@@ -122,7 +122,10 @@
         <div class="card p-5">
           <div class="flex items-center justify-between mb-4">
             <p class="text-sm font-bold" style="color:var(--ink);">รายการ Kaizen ของฉัน <span style="color:var(--ink-faint); font-weight:500;">(<span class="num" id="empRowCount">0</span> รายการ)</span></p>
-            <button id="btnRefreshEmp" class="btn-secondary text-xs py-1 px-3" aria-label="โหลดข้อมูลใหม่">🔄 โหลดใหม่</button>
+            <div class="flex items-center gap-2">
+              <select id="empYearFilter" class="input-field w-auto text-xs py-1" style="padding:.35rem .7rem;" aria-label="กรองตามปี พ.ศ."></select>
+              <button id="btnRefreshEmp" class="btn-secondary text-xs py-1 px-3" aria-label="โหลดข้อมูลใหม่">🔄 โหลดใหม่</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -168,6 +171,7 @@
               <option value="ตีกลับ">ตีกลับ</option>
             </select>
             <button id="btnAdvancedSearch" class="btn-secondary text-sm flex items-center gap-1" aria-label="ค้นหาขั้นสูง">🔍 ค้นหาขั้นสูง</button>
+            <button id="btnExportReport" class="btn-secondary text-sm flex items-center gap-1" aria-label="Export รายงานรวม">📥 Export รายงานรวม</button>
           </div>
 
           <p class="text-xs mb-3" style="color:var(--ink-faint);">💡 ค่าเริ่มต้น: แสดงรายการของทุกแผนก (เพื่อให้หัวหน้าแผนกทุกคนตรวจรายการใหม่ได้) — เลือก "เฉพาะแผนกของฉัน" ที่ช่อง "ขอบเขตการแสดงผล" เพื่อกรองเฉพาะแผนกตัวเอง</p>
@@ -358,7 +362,7 @@
                 <th>Plant</th>
                 <th>อีเมล</th>
                 <th class="text-center">เป้าหมาย (Tasks)</th>
-                <th class="text-center">ทำแล้ว (Done)</th>
+                <th class="text-center" title="ยอดของปีที่กำลังนับอยู่ — ถูกล้างเมื่อกด 'ปิดปีเก่า / เริ่มนับปีใหม่'">ทำแล้ว (Done)</th>
                 <th class="text-center">จัดการ</th>
               </tr></thead>
               <tbody id="empMgrTableBody"></tbody>
@@ -542,6 +546,7 @@
 
         <div class="flex justify-end gap-3 pt-4">
           <button type="button" id="btnCancel" class="btn-secondary text-sm">ยกเลิก</button>
+          <button type="button" id="btnSaveDraft" class="btn-secondary text-sm">💾 บันทึกฉบับร่าง</button>
           <button type="submit" id="btnSubmit" class="btn-primary flex items-center gap-2 text-sm">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
             บันทึก
@@ -608,7 +613,6 @@
     </div>
   </div>
 
-  <!-- Processing Modal: แสดงขั้นตอนที่กำลังทำงานอยู่ก่อน/ระหว่างบันทึกข้อมูล -->
   <div id="processingModal" class="fixed inset-0 modal-backdrop z-[70] hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="processingModalTitle">
     <div class="w-full max-w-sm rounded-2xl fade-in" style="background:var(--surface); box-shadow:var(--shadow-3); border:1px solid var(--line-soft);">
       <div class="p-6">
@@ -627,6 +631,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
