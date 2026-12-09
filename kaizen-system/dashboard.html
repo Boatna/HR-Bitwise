@@ -4,22 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kaizen Executive Dashboard | บริษัท บิทไว้ส์ (ประเทศไทย) จำกัด</title>
-
-  <!-- Google Fonts: Kanit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-
-  <!-- SheetJS for Excel export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
-  <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
   <style>
@@ -141,7 +131,6 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Navbar -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
     <div class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between flex-wrap gap-4">
       <div class="flex items-center gap-3.5">
@@ -158,7 +147,6 @@
       </div>
 
       <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap no-print">
-        <!-- Year Selector -->
         <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
           <label for="dashYear" class="text-xs font-semibold text-slate-600">ปี พ.ศ.</label>
           <select id="dashYear" class="bg-transparent text-sm font-bold text-emerald-800 focus:outline-none cursor-pointer">
@@ -166,7 +154,6 @@
           </select>
         </div>
 
-        <!-- Auto Refresh Toggle -->
         <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
           <span class="text-xs text-slate-600 font-medium">รีเฟรช:</span>
           <select id="autoRefreshInterval" class="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer">
@@ -178,7 +165,6 @@
           <span id="countdownBadge" class="text-[11px] text-emerald-700 font-mono hidden">5:00</span>
         </div>
 
-        <!-- Manual Refresh Button -->
         <button id="btnRefresh" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-emerald-700 transition">
           <svg id="refreshSpinner" class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -186,18 +172,15 @@
           รีเฟรช
         </button>
 
-        <!-- Export Excel -->
         <button id="btnExport" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 shadow-sm transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
           ส่งออก Excel
         </button>
 
-        <!-- Print -->
         <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition" title="พิมพ์รายงาน">
           🖨️ พิมพ์
         </button>
 
-        <!-- Back to Main System Link -->
         <a href="Index.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition">
           ↩️ ระบบบันทึก Kaizen
         </a>
@@ -205,11 +188,9 @@
     </div>
   </header>
 
-  <!-- Filter & Sub-Header Bar -->
-  <div class="bg-white border-b border-slate-200 py-3 shadow-xs no-print">
+  <div class="bg-white border-b border-slate-200 py-3 shadow-sm no-print">
     <div class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between flex-wrap gap-3">
       <div class="flex items-center gap-3 flex-wrap flex-1 min-w-[280px]">
-        <!-- Department Filter -->
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-slate-500">กรองแผนก:</span>
           <select id="filterDept" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
@@ -217,14 +198,12 @@
           </select>
         </div>
 
-        <!-- Quick Status Filter for Table -->
         <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-xs font-medium text-slate-600">
-          <button class="status-tab-btn active px-2.5 py-1 rounded-md bg-white shadow-xs font-semibold text-emerald-800" data-filter="all">พนักงานทั้งหมด</button>
+          <button class="status-tab-btn active px-2.5 py-1 rounded-md bg-white shadow-sm font-semibold text-emerald-800" data-filter="all">พนักงานทั้งหมด</button>
           <button class="status-tab-btn px-2.5 py-1 rounded-md hover:text-slate-800" data-filter="achieved">✅ ถึงเป้าแล้ว</button>
           <button class="status-tab-btn px-2.5 py-1 rounded-md hover:text-slate-800" data-filter="not_achieved">⏳ ยังไม่ถึงเป้า</button>
         </div>
 
-        <!-- Search Box -->
         <div class="relative flex-1 max-w-xs">
           <input type="text" id="searchInput" placeholder="ค้นหาชื่อ, รหัส, แผนก..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:ring-1 focus:ring-emerald-500 transition">
           <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -238,21 +217,15 @@
     </div>
   </div>
 
-  <!-- Main Content Body -->
   <main class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1 w-full">
-
-    <!-- Loading Skeleton Indicator -->
-    <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center">
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-sm z-50 flex items-center justify-center">
       <div class="bg-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3 border border-slate-100">
-        <div class="w-6 h-6 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+        <div class="w-6 h-6 border-[3px] border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
         <span class="text-sm font-semibold text-slate-700">กำลังดึงข้อมูล Dashboard...</span>
       </div>
     </div>
 
-    <!-- Top KPI Cards Row -->
     <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
-      
-      <!-- 1. Total Employees -->
       <div class="kpi-card rail-blue">
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">พนักงานทั้งหมด</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -262,7 +235,6 @@
         <p class="text-[11px] text-slate-500 mt-1">ในฐานข้อมูล HR</p>
       </div>
 
-      <!-- 2. Target Kaizen Total -->
       <div class="kpi-card rail-blue">
         <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">เป้าหมายรวม</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -272,7 +244,6 @@
         <p class="text-[11px] text-slate-500 mt-1">เป้าตามตำแหน่งงาน</p>
       </div>
 
-      <!-- 3. Approved Kaizen Total -->
       <div class="kpi-card rail-good">
         <p class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Kaizen อนุมัติผ่าน</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -282,7 +253,6 @@
         <p class="text-[11px] text-emerald-600 mt-1">ผ่านการตรวจครบ 100%</p>
       </div>
 
-      <!-- 4. Overall Achievement % -->
       <div class="kpi-card rail-brand">
         <p class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">% สำเร็จรวม (ผลงาน)</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -294,7 +264,6 @@
         </div>
       </div>
 
-      <!-- 5. Employees Achieved Target -->
       <div class="kpi-card rail-good">
         <p class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">คนถึงเป้าหมาย</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -304,7 +273,6 @@
         <p class="text-[11px] text-slate-500 mt-1">ทำได้ครบตามเป้าหมาย</p>
       </div>
 
-      <!-- 6. Employees Not Yet Achieved -->
       <div class="kpi-card rail-warn">
         <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider">คนยังไม่ถึงเป้า</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -314,7 +282,6 @@
         <p class="text-[11px] text-slate-500 mt-1">ต้องติดตามความคืบหน้า</p>
       </div>
 
-      <!-- 7. Pending Review -->
       <div class="kpi-card rail-purple">
         <p class="text-xs font-semibold text-purple-700 uppercase tracking-wider">รอตรวจในระบบ</p>
         <div class="mt-2 flex items-baseline justify-between">
@@ -326,10 +293,7 @@
 
     </div>
 
-    <!-- Charts Row: Monthly Trend & Categorization -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      
-      <!-- Chart 1: Monthly Trend Bar/Line -->
       <div class="chart-card flex flex-col">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div>
@@ -338,10 +302,10 @@
           </div>
           <div class="flex items-center gap-2 text-[11px] font-medium">
             <span class="inline-flex items-center gap-1 text-emerald-700">
-              <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span> อนุมัติ
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span> อนุมัติ
             </span>
             <span class="inline-flex items-center gap-1 text-slate-500">
-              <span class="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block"></span> ทั้งหมด
+              <span class="w-2.5 h-2.5 rounded-sm bg-slate-300 inline-block"></span> ทั้งหมด
             </span>
           </div>
         </div>
@@ -350,7 +314,6 @@
         </div>
       </div>
 
-      <!-- Chart 2: Category Breakdown -->
       <div class="chart-card flex flex-col">
         <div class="flex items-center justify-between mb-4">
           <div>
@@ -363,7 +326,6 @@
         </div>
       </div>
 
-      <!-- Chart 3: Kaizen Types -->
       <div class="chart-card flex flex-col">
         <div class="flex items-center justify-between mb-4">
           <div>
@@ -378,7 +340,6 @@
 
     </div>
 
-    <!-- Full Employee Roster Table -->
     <div class="chart-card">
       <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div>
@@ -392,7 +353,7 @@
 
       <div class="overflow-x-auto custom-scrollbar max-h-[500px] border border-slate-200 rounded-xl">
         <table class="w-full text-xs text-left">
-          <thead class="bg-slate-100/80 text-slate-700 font-semibold sticky top-0 z-10 border-b border-slate-200 backdrop-blur-xs">
+          <thead class="bg-slate-100/80 text-slate-700 font-semibold sticky top-0 z-10 border-b border-slate-200 backdrop-blur-sm">
             <tr>
               <th class="py-3 px-3">รหัสพนักงาน</th>
               <th class="py-3 px-3">ชื่อ-นามสกุล</th>
@@ -414,7 +375,6 @@
 
   </main>
 
-  <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
     <div class="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between flex-wrap gap-2 text-xs text-slate-500">
       <div>
@@ -426,8 +386,7 @@
     </div>
   </footer>
 
-  <!-- Employee Kaizen History Modal -->
-  <div id="empHistoryModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden flex items-center justify-center p-3 sm:p-4">
+  <div id="empHistoryModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
         <div class="flex items-center gap-3">
@@ -462,7 +421,7 @@
     </div>
   </div>
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwX5iVNI1t7U7beWzg2-41_fXC6495ZiDWzVidwbQkW-BqyY-qjwY3rvTNjAhvK3g6gAQ/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby-hynQrUhrgvANtWYIcaWc0ZQG3NkiMEcAvNAqC7eW9YHDyxJIYVrit8VCovkL5-Y9OA/exec';
 
     const CATEGORY_MAP = {
       'P': { name: 'P: ผลผลิต', color: '#1B6E4C' },
@@ -509,7 +468,6 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Helper: Call Google Apps Script API with robust text handling
     function fetchApi(action, payload, silent) {
       if (!silent) {
         document.getElementById('loadingOverlay').classList.remove('hidden');
@@ -543,7 +501,6 @@
       });
     }
 
-    // Initialize Dashboard
     function initDashboard() {
       loadDashboardData();
       setupEvents();
@@ -551,7 +508,6 @@
       document.getElementById('footerYear').textContent = new Date().getFullYear();
     }
 
-    // Load Data with Two-Way Fallback (getDashboardData + advancedSearch)
     function loadDashboardData(beYear, silent) {
       const yearToLoad = beYear ? Number(beYear) : currentYear;
       if (!silent) {
@@ -559,7 +515,6 @@
         document.getElementById('refreshSpinner').classList.add('animate-spin');
       }
 
-      // getDashboardData ส่งสถิติรายเดือน/หมวดหมู่/ประเภทมาครบแล้ว ไม่ต้องดึงรายการทั้งหมดซ้ำ
       fetchApi('getDashboardData', { beYear: yearToLoad, department: selectedDepartment || null }, true)
       .then(function(res) {
         if (!res || !res.success) {
@@ -595,11 +550,8 @@
       });
     }
 
-    // Compute chart data and pending totals client-side
     function computeChartData(records, targetYear, deptFilter, resDash) {
       const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-      
-      // Check if backend already provided complete stats
       if (resDash && resDash.monthlyStats && resDash.categoryCounts && resDash.typeCounts) {
         return {
           monthlyStats: resDash.monthlyStats,
@@ -609,7 +561,6 @@
         };
       }
 
-      // Initialize structures
       const monthlyStats = monthNames.map(function(m) {
         return { monthName: m, approved: 0, total: 0 };
       });
@@ -620,20 +571,26 @@
       let approvedTotal = 0;
 
       (records || []).forEach(function(r) {
-        // Filter by department if selected
         if (deptFilter && r.department && String(r.department).trim() !== String(deptFilter).trim()) {
           return;
         }
 
-        // Determine record year and month
         let recYear = r.beYear ? Number(r.beYear) : null;
         let recMonth = null;
 
         if (r.date) {
-          const d = new Date(r.date);
-          if (!isNaN(d.getTime())) {
-            if (!recYear) recYear = d.getFullYear() + 543;
-            recMonth = d.getMonth(); // 0-11
+          const parts = String(r.date).split('-');
+          if (parts.length === 3) {
+            const yNum = parseInt(parts[0], 10);
+            const mNum = parseInt(parts[1], 10);
+            if (!isNaN(yNum) && !recYear) recYear = yNum > 2400 ? yNum : yNum + 543;
+            if (!isNaN(mNum) && mNum >= 1 && mNum <= 12) recMonth = mNum - 1;
+          } else {
+            const d = new Date(r.date);
+            if (!isNaN(d.getTime())) {
+              if (!recYear) recYear = d.getFullYear() + 543;
+              recMonth = d.getMonth();
+            }
           }
         }
 
@@ -641,12 +598,11 @@
         if (!isMatchingYear) return;
 
         const isApproved = (r.status === 'ผ่าน' || r.status === 'อนุมัติ');
-        const isPending = (r.status === 'รอตรวจ' || r.status === 'รอตรวจสอบ' || r.status === 'ส่งแล้ว' || !r.status);
+        const isPending = (r.status === 'รอหัวหน้าแผนกตรวจ' || r.status === 'รอผู้จัดการตรวจ' || r.status === 'รอตรวจ' || r.status === 'รอตรวจสอบ' || r.status === 'ส่งแล้ว' || !r.status);
 
         if (isPending) pendingTotal++;
         if (isApproved) approvedTotal++;
 
-        // Monthly stats
         if (recMonth !== null && recMonth >= 0 && recMonth < 12) {
           monthlyStats[recMonth].total++;
           if (isApproved) {
@@ -654,7 +610,6 @@
           }
         }
 
-        // Category counts
         if (r.categories) {
           if (typeof r.categories === 'object') {
             Object.keys(categoryCounts).forEach(function(k) {
@@ -669,7 +624,6 @@
           }
         }
 
-        // Type counts
         const t = (r.kaizenType || '').toLowerCase().trim();
         if (typeCounts.hasOwnProperty(t)) {
           typeCounts[t]++;
@@ -678,7 +632,6 @@
         }
       });
 
-      // Merge summary with pending count
       const summary = Object.assign({}, resDash.summary || {});
       if (!summary.pendingTotal) {
         summary.pendingTotal = pendingTotal;
@@ -695,7 +648,6 @@
       };
     }
 
-    // Populate Year Dropdown
     function populateYears(years, selected) {
       const sel = document.getElementById('dashYear');
       const cur = sel.value;
@@ -709,11 +661,9 @@
       sel.value = selected || cur || (new Date().getFullYear() + 543);
     }
 
-    // Populate Department Filter Dropdown
     let ALL_DEPARTMENTS = [];
     function populateDepartments(deptList) {
       const sel = document.getElementById('filterDept');
-      // เมื่อกรองแผนกอยู่ ผลลัพธ์จะมีแผนกเดียว จึงใช้รายการแผนกทั้งหมดที่จำไว้ตอนยังไม่กรอง
       if (!selectedDepartment && deptList && deptList.length) ALL_DEPARTMENTS = deptList;
       const list = ALL_DEPARTMENTS.length ? ALL_DEPARTMENTS : (deptList || []);
       sel.innerHTML = '<option value="">🏢 ทุกแผนก</option>';
@@ -727,7 +677,6 @@
       sel.value = selectedDepartment || '';
     }
 
-    // Render KPI Cards
     function renderKPIs(summary) {
       if (!summary) return;
       document.getElementById('kpiTotalEmp').textContent = summary.totalEmployees || 0;
@@ -745,7 +694,6 @@
       document.getElementById('kpiPendingTotal').textContent = summary.pendingTotal || 0;
     }
 
-    // Render Monthly Trend Chart (Chart.js)
     function renderMonthlyChart(monthlyStats) {
       const canvas = document.getElementById('monthlyTrendChart');
       if (!canvas) return;
@@ -813,7 +761,6 @@
       });
     }
 
-    // Render Category Doughnut Chart
     function renderCategoryChart(categoryCounts) {
       const canvas = document.getElementById('categoryChart');
       if (!canvas) return;
@@ -855,7 +802,6 @@
       });
     }
 
-    // Render Kaizen Type Chart
     function renderKaizenTypeChart(typeCounts) {
       const canvas = document.getElementById('kaizenTypeChart');
       if (!canvas) return;
@@ -895,7 +841,6 @@
       });
     }
 
-    // รายชื่อพนักงานหลังกรอง (ใช้ร่วมกันทั้งตารางและ Export)
     function getFilteredEmployees() {
       if (!DASHBOARD_RAW || !DASHBOARD_RAW.employees) return [];
       const q = searchQuery.toLowerCase().trim();
@@ -914,7 +859,6 @@
       });
     }
 
-    // Render Employee Table with Filter & Search
     function renderEmployeeTable() {
       if (!DASHBOARD_RAW || !DASHBOARD_RAW.employees) return;
 
@@ -962,7 +906,6 @@
         tbody.appendChild(tr);
       });
 
-      // Bind detail history buttons
       tbody.querySelectorAll('.btnViewHist').forEach(function(btn) {
         btn.addEventListener('click', function(ev) {
           ev.stopPropagation();
@@ -971,7 +914,6 @@
       });
     }
 
-    // Open Employee Kaizen History Modal
     function openEmployeeHistory(empId, empName) {
       hideModalDetail();
       document.getElementById('modalEmpName').textContent = empName + ' (' + empId + ')';
@@ -1000,9 +942,7 @@
           }
 
           listContainer.innerHTML = records.map(function(r) {
-            let statusBadge = '<span class="badge-chip pending">⏳ รอตรวจสอบ</span>';
-            if (r.status === 'ผ่าน') statusBadge = '<span class="badge-chip achieved">✅ อนุมัติผ่าน</span>';
-            else if (r.status === 'ตีกลับ') statusBadge = '<span class="badge-chip rejected">❌ ตีกลับ</span>';
+            const statusBadge = statusBadge_(r.status);
 
             const cats = Object.keys(r.categories || {})
               .filter(k => r.categories[k])
@@ -1023,7 +963,7 @@
               '<div class="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">' +
                 '<div class="flex items-center gap-1.5">' + cats + '</div>' +
                 '<div class="flex items-center gap-3">' +
-                  (r.formPdfUrl ? '<a href="' + encodeURI(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-emerald-700 hover:underline">📄 ดูแบบฟอร์ม PDF</a>' : '') +
+                  (safeUrl_(r.formPdfUrl) ? '<a href="' + safeUrl_(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-emerald-700 hover:underline">📄 ดูแบบฟอร์ม PDF</a>' : '') +
                   '<button type="button" class="btnOpenDetail px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md hover:bg-emerald-100">🔍 ดูรายละเอียด</button>' +
                 '</div>' +
               '</div>' +
@@ -1035,7 +975,6 @@
         });
     }
 
-    // ===== รายละเอียด Kaizen แต่ละรายการ (ในหน้าต่างดูผลงาน) =====
     function safeUrl_(u) { return /^https?:\/\//i.test(String(u || '')) ? encodeURI(String(u)) : ''; }
 
     function driveImg_(url) {
@@ -1107,8 +1046,11 @@
       document.getElementById('modalHistoryList').classList.remove('hidden');
     }
 
-    // Export Employee Data to Excel
     function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        Swal.fire({ icon: 'error', title: 'ไม่สามารถโหลดไลบรารี Excel ได้', text: 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', confirmButtonColor: '#1B6E4C' });
+        return;
+      }
       if (!DASHBOARD_RAW || !DASHBOARD_RAW.employees) return;
       const dataToExport = getFilteredEmployees().map(function(e) {
         return {
@@ -1129,7 +1071,6 @@
       XLSX.writeFile(wb, 'Kaizen_Summary_' + currentYear + '.xlsx');
     }
 
-    // Setup Event Listeners
     function setupEvents() {
       document.getElementById('dashYear').addEventListener('change', function() {
         loadDashboardData(this.value);
@@ -1154,9 +1095,9 @@
       document.querySelectorAll('.status-tab-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
           document.querySelectorAll('.status-tab-btn').forEach(b => {
-            b.classList.remove('active', 'bg-white', 'shadow-xs', 'font-semibold', 'text-emerald-800');
+            b.classList.remove('active', 'bg-white', 'shadow-sm', 'font-semibold', 'text-emerald-800');
           });
-          this.classList.add('active', 'bg-white', 'shadow-xs', 'font-semibold', 'text-emerald-800');
+          this.classList.add('active', 'bg-white', 'shadow-sm', 'font-semibold', 'text-emerald-800');
           currentStatusFilter = this.dataset.filter;
           renderEmployeeTable();
         });
@@ -1183,7 +1124,6 @@
       });
     }
 
-    // Auto Refresh Countdown
     function setupAutoRefresh() {
       const select = document.getElementById('autoRefreshInterval');
       const badge = document.getElementById('countdownBadge');
@@ -1212,7 +1152,7 @@
           secondsLeft--;
           if (secondsLeft <= 0) {
             secondsLeft = intervalSec;
-            loadDashboardData(currentYear, true);
+            if (!document.hidden) loadDashboardData(currentYear, true);
           }
           updateBadge();
         }, 1000);

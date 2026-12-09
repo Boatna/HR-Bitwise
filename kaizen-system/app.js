@@ -1,4 +1,4 @@
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwX5iVNI1t7U7beWzg2-41_fXC6495ZiDWzVidwbQkW-BqyY-qjwY3rvTNjAhvK3g6gAQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby-hynQrUhrgvANtWYIcaWc0ZQG3NkiMEcAvNAqC7eW9YHDyxJIYVrit8VCovkL5-Y9OA/exec';
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_SIZE = 25 * 1024 * 1024;
 const CONFIG_MAX_FILES_PER_KAIZEN = 10;
@@ -43,6 +43,15 @@ const PROCESS_STEPS_SUBMIT = [
   { id: 'save', label: 'บันทึกข้อมูลลง Google Sheet' },
   { id: 'pdf', label: 'สร้างฟอร์ม PDF อัตโนมัติ' },
   { id: 'email', label: 'ส่งอีเมลแจ้งเตือนผู้เกี่ยวข้อง' },
+  { id: 'done', label: 'เสร็จสิ้น' }
+];
+
+const PROCESS_STEPS_DRAFT = [
+  { id: 'validate', label: 'ตรวจสอบข้อมูลฉบับร่าง' },
+  { id: 'files', label: 'ประมวลผลไฟล์แนบเพิ่มเติม' },
+  { id: 'images', label: 'เตรียมรูปภาพก่อน–หลังปรับปรุง' },
+  { id: 'upload', label: 'ส่งข้อมูลไปยังเซิร์ฟเวอร์' },
+  { id: 'save', label: 'บันทึกฉบับร่างลง Google Sheet' },
   { id: 'done', label: 'เสร็จสิ้น' }
 ];
 
@@ -140,12 +149,14 @@ let currentEmpHistoryEmpId = null;
 let currentEmpHistoryEmpName = null;
 let empYearFilterValue = '';
 let yearRolloverPrompted = false;
+let removeBeforeImageFlag = false;
+let removeAfterImageFlag = false;
 
 let inactivityTimer = null;
 let inactivityCheckInterval = null;
 
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -154,11 +165,15 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+function safeUrl_(u) {
+  return /^https?:\/\//i.test(String(u || '')) ? encodeURI(String(u)) : '';
+}
+
 function driveImageSrc(url, size) {
   if (!url) return '';
-  if (url.startsWith('data:')) return url;
+  if (String(url).startsWith('data:image/')) return url;
   const m = String(url).match(/[-\w]{25,}/);
-  if (!m) return url;
+  if (!m) return /^https?:\/\//i.test(String(url)) ? url : '';
   const sz = size || 'w600';
   return 'https://drive.google.com/thumbnail?id=' + m[0] + '&sz=' + sz;
 }
@@ -328,7 +343,7 @@ function renderFileAttachments(fileUrls) {
   fileUrls.forEach(function(url) {
     const fileName = url.split('/').pop().split('?')[0] || 'ไฟล์แนบ';
     const icon = fileIconFor(fileName);
-    html += '<a href="' + encodeURI(url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">' +
+    html += '<a href="' + safeUrl_(url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">' +
       icon + ' ' + escapeHtml(fileName) + '</a>';
   });
   return html + '</div>';
@@ -371,7 +386,7 @@ function renderExistingFilesList() {
     const fileName = url.split('/').pop().split('?')[0] || ('ไฟล์แนบ ' + (idx + 1));
     const icon = fileIconFor(fileName);
     html += '<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs" style="background:var(--surface-sunken); border:1px solid var(--line-soft);">' +
-      '<a href="' + encodeURI(url) + '" target="_blank" rel="noopener noreferrer" style="color:var(--ink);text-decoration:none;">' + icon + ' ' + escapeHtml(fileName) + '</a>' +
+      '<a href="' + safeUrl_(url) + '" target="_blank" rel="noopener noreferrer" style="color:var(--ink);text-decoration:none;">' + icon + ' ' + escapeHtml(fileName) + '</a>' +
       ' <button type="button" data-idx="' + idx + '" class="btnRemoveExistingFile font-bold ml-1" style="color:var(--bad-600); border:none; background:none; cursor:pointer;" title="ลบไฟล์เดิมนี้ออก">✕</button></span>';
   });
   html += '</div>';
@@ -400,7 +415,11 @@ function handleMultiFileSelect(fileList) {
     return;
   }
 
-  let currentTotalSize = selectedFiles.reduce(function(sum, f) { return sum + (f.file.size || 0); }, 0);
+  const bfInput = document.getElementById('beforeImageInput');
+  const afInput = document.getElementById('afterImageInput');
+  const bfSize = (bfInput && bfInput.files && bfInput.files[0]) ? bfInput.files[0].size : 0;
+  const afSize = (afInput && afInput.files && afInput.files[0]) ? afInput.files[0].size : 0;
+  let currentTotalSize = selectedFiles.reduce(function(sum, f) { return sum + (f.file.size || 0); }, 0) + bfSize + afSize;
   const rejected = [];
 
   files.forEach(function(f) {
@@ -631,26 +650,62 @@ function resetInactivityTimer() {
   }
 }
 
-function triggerAutoLogout() {
-  if (!CURRENT_USER) return;
+function resetAppSessionState_() {
   clearSession();
   CURRENT_USER = null;
   MY_RECORDS = [];
   QUEUE_RECORDS = [];
   DASHBOARD_DATA = null;
   PROGRESS_EMPLOYEES = [];
+  EMP_MANAGE_LIST = [];
+  window.MY_META = null;
+  currentDashboardYear = null;
+  progressBeYear = null;
+  progressCurrentMonth = null;
+  progressSelectedMonth = null;
+  progressPlantFilter = '';
+  progressDeptFilter = '';
+  currentCommentKaizenId = null;
+  currentEmpHistoryEmpId = null;
+  currentEmpHistoryEmpName = null;
+  selectedFiles = [];
+  existingFileUrlsForEdit = [];
+  removeBeforeImageFlag = false;
+  removeAfterImageFlag = false;
+  isSubmitting = false;
+  submitAsDraft = false;
+  currentTransactionId = null;
   yearRolloverPrompted = false;
   empYearFilterValue = '';
+
+  Object.keys(debounceTimers).forEach(function(key) {
+    clearTimeout(debounceTimers[key]);
+    delete debounceTimers[key];
+  });
 
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('formModal').classList.add('hidden');
   document.getElementById('detailModal').classList.add('hidden');
   document.getElementById('commentModal').classList.add('hidden');
   document.getElementById('empHistoryModal').classList.add('hidden');
-  document.getElementById('loginScreen').classList.remove('hidden');
+  closeProcessingModal();
+  const imgViewer = document.getElementById('imageViewerModal');
+  if (imgViewer) imgViewer.remove();
+
+  const btnOpen = document.getElementById('btnOpenForm');
+  if (btnOpen) {
+    btnOpen.classList.add('hidden');
+    btnOpen.classList.remove('flex');
+  }
   document.getElementById('btnAdminTools').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
   document.getElementById('loginId').value = '';
   document.getElementById('loginId').focus();
+}
+
+function triggerAutoLogout() {
+  if (!CURRENT_USER) return;
+  resetAppSessionState_();
 
   Swal.fire({
     icon: 'warning',
@@ -756,23 +811,7 @@ function logout() {
     cancelButtonColor: '#8695B4'
   }).then(function(result) {
     if (result.isConfirmed) {
-      clearSession();
-      CURRENT_USER = null;
-      MY_RECORDS = [];
-      QUEUE_RECORDS = [];
-      DASHBOARD_DATA = null;
-      PROGRESS_EMPLOYEES = [];
-      yearRolloverPrompted = false;
-      empYearFilterValue = '';
-      document.getElementById('appShell').classList.add('hidden');
-      document.getElementById('loginScreen').classList.remove('hidden');
-      document.getElementById('btnAdminTools').classList.add('hidden');
-      document.getElementById('loginId').value = '';
-      document.getElementById('loginId').focus();
-      Object.keys(debounceTimers).forEach(function(key) {
-        clearTimeout(debounceTimers[key]);
-        delete debounceTimers[key];
-      });
+      resetAppSessionState_();
     }
   });
 }
@@ -789,13 +828,25 @@ function startApp(user) {
   buildTabs();
   resetInactivityTimer();
 
+  const btnOpen = document.getElementById('btnOpenForm');
   if (user.role === 'employee') {
-    document.getElementById('btnOpenForm').classList.remove('hidden');
-    document.getElementById('btnOpenForm').classList.add('flex');
+    btnOpen.classList.remove('hidden');
+    btnOpen.classList.add('flex');
     document.getElementById('btnAdminTools').classList.add('hidden');
     switchView('emp');
     loadMyRecords();
   } else {
+    btnOpen.classList.add('hidden');
+    btnOpen.classList.remove('flex');
+    const mgrSearchEl = document.getElementById('mgrSearch');
+    const mgrStatusEl = document.getElementById('mgrStatusFilter');
+    const mgrScopeEl = document.getElementById('mgrScopeFilter');
+    if (mgrSearchEl) mgrSearchEl.value = '';
+    if (mgrStatusEl) mgrStatusEl.value = '';
+    if (mgrScopeEl) {
+      mgrScopeEl.dataset.userSet = '';
+      mgrScopeEl.value = 'all';
+    }
     const isDirector = (user.approverType || []).indexOf('ผู้จัดการ') > -1;
     document.getElementById('btnAdminTools').classList.toggle('hidden', !isDirector);
     switchView('mgrQueue');
@@ -904,6 +955,7 @@ function renderEmpTable() {
     let actionHtml = '';
     if (r.status === STATUS_REJECTED || r.status === STATUS_DRAFT) {
       actionHtml = '<button class="btnResubmit btn-secondary text-xs py-1 px-3" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="แก้ไขและส่งใหม่">' + (r.status === STATUS_DRAFT ? 'แก้ไข/ส่ง' : 'แก้ไข/ส่งใหม่') + '</button>' +
+        (r.status === STATUS_REJECTED ? '<button class="btnViewEmp text-xs font-semibold ml-2" style="color:var(--brand-600); background:none; border:none; cursor:pointer;" data-id="' + escapeHtml(r.id) + '" aria-label="ดูรายละเอียด">ดูรายละเอียด</button>' : '') +
         (r.status === STATUS_DRAFT ? '<button class="btnDeleteEmp text-xs ml-2" style="color:var(--bad-600); background:none; border:none; cursor:pointer;" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ลบรายการ">🗑️</button>' : '');
     } else if (r.status === STATUS_PENDING_HEAD || r.status === STATUS_PENDING_DIRECTOR) {
       actionHtml = '<button class="btnViewEmp text-xs font-semibold" style="color:var(--brand-600); background:none; border:none; cursor:pointer;" data-id="' + escapeHtml(r.id) + '" aria-label="ดูรายละเอียด">ดูรายละเอียด</button>' +
@@ -978,6 +1030,8 @@ function deleteRecord(rowIndex, id, type) {
       hideLoading();
       if (res.success) {
         showSuccess(res.message);
+        DASHBOARD_DATA = null;
+        PROGRESS_EMPLOYEES = [];
         if (type === 'emp') loadMyRecords();
         else loadQueue();
       } else showError(res.message);
@@ -1079,7 +1133,7 @@ function repairDepartmentNames() {
   }).then(function(result) {
     if (result.isConfirmed) {
       showLoading();
-      callAppsScript('repairDepartmentNames', {})
+      callAppsScript('repairDepartmentNames', { reviewerId: CURRENT_USER.id })
         .then(function(res) {
           hideLoading();
           if (res.success) {
@@ -1106,7 +1160,7 @@ function syncManagerDepartments() {
   }).then(function(result) {
     if (result.isConfirmed) {
       showLoading();
-      callAppsScript('syncManagerDepartments', {})
+      callAppsScript('syncManagerDepartments', { reviewerId: CURRENT_USER.id })
         .then(function(res) {
           hideLoading();
           if (res.success) {
@@ -1133,7 +1187,7 @@ function fixColumnAlignment() {
   }).then(function(result) {
     if (result.isConfirmed) {
       showLoading();
-      callAppsScript('repairDataColumnAlignment', {})
+      callAppsScript('repairDataColumnAlignment', { reviewerId: CURRENT_USER.id })
         .then(function(res) {
           hideLoading();
           if (res.success) {
@@ -1160,7 +1214,7 @@ function autoRepairAllSheetsUI() {
   }).then(function(result) {
     if (result.isConfirmed) {
       showLoading();
-      callAppsScript('autoRepairAllSheets', {})
+      callAppsScript('autoRepairAllSheets', { reviewerId: CURRENT_USER.id })
         .then(function(res) {
           hideLoading();
           if (res.success) {
@@ -1192,7 +1246,7 @@ function setupDatabaseUI() {
   }).then(function(result) {
     if (result.isConfirmed) {
       showLoading();
-      callAppsScript('setupDatabase', {})
+      callAppsScript('setupDatabase', { reviewerId: CURRENT_USER.id })
         .then(function(res) {
           hideLoading();
           if (res.success) {
@@ -1208,7 +1262,7 @@ function setupDatabaseUI() {
 
 function showEmailLogs() {
   showLoading();
-  callAppsScript('getEmailLogs', { limit: 200 })
+  callAppsScript('getEmailLogs', { reviewerId: CURRENT_USER.id, limit: 200 })
     .then(function(res) {
       hideLoading();
       if (!res.success) { showError(res.message); return; }
@@ -1324,7 +1378,11 @@ function loadQueue() {
       renderMgrKPI();
       renderMgrTable();
     })
-    .catch(function(err) { hideLoading(); showError(err); });
+    .catch(function(err) {
+      hideLoading();
+      if (seq !== queueReqSeq) return;
+      showError(err);
+    });
 }
 
 function renderMgrKPI() {
@@ -1339,6 +1397,7 @@ function renderMgrKPI() {
 function openImageViewer(imageUrl, label) {
   if (!imageUrl) return;
   const isData = String(imageUrl).indexOf('data:') === 0;
+  if (!isData && !/^https?:\/\//i.test(String(imageUrl))) return;
   let displayUrl = imageUrl;
   if (!isData) {
     const fileId = String(imageUrl).match(/[-\w]{25,}/);
@@ -1352,7 +1411,7 @@ function openImageViewer(imageUrl, label) {
   const div = document.createElement('div');
   div.id = 'imageViewerModal';
   div.innerHTML =
-    '<div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.85); backdrop-filter:blur(8px);" onclick="closeImageViewer(event)">' +
+    '<div class="fixed inset-0 z-[60] flex items-center justify-center p-4" style="background:rgba(0,0,0,0.85); backdrop-filter:blur(8px);" onclick="closeImageViewer(event)">' +
     '<div class="relative max-w-4xl max-h-[90vh] w-full" onclick="event.stopPropagation();">' +
     '<button onclick="closeImageViewer(event)" class="absolute -top-12 right-0 text-white text-2xl hover:text-gray-300 transition" style="background:none;border:none;cursor:pointer;" aria-label="ปิด">✕</button>' +
     '<div class="bg-white rounded-xl p-2 shadow-2xl">' +
@@ -1384,7 +1443,8 @@ function buildDetailModalCardHtml(r) {
   const isManagerRole = !!(CURRENT_USER && CURRENT_USER.role === 'manager');
   const isDirectorUser = isManagerRole && (CURRENT_USER.approverType || []).indexOf('ผู้จัดการ') > -1;
   const isHeadUser = isManagerRole && (CURRENT_USER.approverType || []).indexOf('หัวหน้าแผนก') > -1;
-  const canApproveThis = (isHeadUser && r.status === STATUS_PENDING_HEAD) || (isDirectorUser && r.status === STATUS_PENDING_DIRECTOR);
+  const isOwnRecord = !!(CURRENT_USER && String(r.empId || '') === String(CURRENT_USER.id || ''));
+  const canApproveThis = !isOwnRecord && ((isHeadUser && r.status === STATUS_PENDING_HEAD) || (isDirectorUser && r.status === STATUS_PENDING_DIRECTOR));
 
   let html = '<div class="kz-card" style="border:none;box-shadow:none;">';
 
@@ -1410,10 +1470,10 @@ function buildDetailModalCardHtml(r) {
     html += '<span class="kz-result-label">📊 ผลลัพธ์เพิ่มเติม</span><div class="kz-result-box">' + escapeHtml(r.result) + '</div>';
   }
 
-  if (!isPending) {
+  if (r.headApprover || !isPending) {
     html += '<div class="kz-reviewed-box">' +
-      '<div><b style="color:var(--ink-soft);">ตรวจโดย:</b> ' + escapeHtml(r.reviewedBy || '-') + '</div>' +
-      '<div><b style="color:var(--ink-soft);">วันที่ตรวจ:</b> ' + escapeHtml(r.reviewedDate || '-') + '</div>' +
+      (r.headApprover ? '<div><b style="color:var(--ink-soft);">หัวหน้าแผนกอนุมัติ:</b> ' + escapeHtml(r.headApprover) + ' (' + escapeHtml(r.headApprovedDate || '-') + ')</div>' : '') +
+      (!isPending ? '<div><b style="color:var(--ink-soft);">ตรวจโดย:</b> ' + escapeHtml(r.reviewedBy || '-') + '</div><div><b style="color:var(--ink-soft);">วันที่ตรวจ:</b> ' + escapeHtml(r.reviewedDate || '-') + '</div>' : '') +
       (r.status === STATUS_REJECTED && r.rejectReason ? '<div style="color:var(--bad-600);"><b>เหตุผลที่ตีกลับ:</b> ' + escapeHtml(r.rejectReason) + '</div>' : '') +
       '</div>';
   }
@@ -1423,13 +1483,13 @@ function buildDetailModalCardHtml(r) {
     '<div class="kz-ba-row">' +
     '<div class="detail-ba-item before"><div class="ba-header">🔴 Before</div><div class="ba-body">' +
     (r.beforeImageUrl ?
-      '<div class="img-frame clickable"><img src="' + driveImageSrc(r.beforeImageUrl) + '" alt="รูปก่อนปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.beforeImageUrl) + '" data-label="Before" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
+      '<div class="img-frame clickable"><img src="' + escapeHtml(driveImageSrc(r.beforeImageUrl)) + '" alt="รูปก่อนปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.beforeImageUrl) + '" data-label="Before" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
       '<div class="ba-empty">ไม่มีรูปภาพ</div>') +
     '</div></div>' +
     '<div class="kz-ba-arrow">➜</div>' +
     '<div class="detail-ba-item after"><div class="ba-header">🟢 After</div><div class="ba-body">' +
     (r.afterImageUrl ?
-      '<div class="img-frame clickable"><img src="' + driveImageSrc(r.afterImageUrl) + '" alt="รูปหลังปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.afterImageUrl) + '" data-label="After" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
+      '<div class="img-frame clickable"><img src="' + escapeHtml(driveImageSrc(r.afterImageUrl)) + '" alt="รูปหลังปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.afterImageUrl) + '" data-label="After" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
       '<div class="ba-empty">ไม่มีรูปภาพ</div>') +
     '</div></div>' +
     '</div>';
@@ -1446,9 +1506,9 @@ function buildDetailModalCardHtml(r) {
   html += '<span class="kz-files-label">📎 ไฟล์แนบ' + (r.fileUrls && r.fileUrls.length ? ' (' + r.fileUrls.length + ' ไฟล์)' : '') + '</span>';
 
   let fileHtml = '';
-  if (r.formPdfUrl) fileHtml += '<a href="' + encodeURI(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📋 ฟอร์ม PDF</a>';
-  if (r.pdfUrl) fileHtml += '<a href="' + encodeURI(r.pdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📄 PDF</a>';
-  if (r.excelUrl) fileHtml += '<a href="' + encodeURI(r.excelUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📊 Excel</a>';
+  if (r.formPdfUrl) fileHtml += '<a href="' + safeUrl_(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📋 ฟอร์ม PDF</a>';
+  if (r.pdfUrl) fileHtml += '<a href="' + safeUrl_(r.pdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📄 PDF</a>';
+  if (r.excelUrl) fileHtml += '<a href="' + safeUrl_(r.excelUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📊 Excel</a>';
   if (r.fileUrls && r.fileUrls.length > 0) fileHtml += renderFileAttachments(r.fileUrls);
 
   html += fileHtml ? '<div class="kz-files-list">' + fileHtml + '</div>' : '<div class="kz-files-empty">ไม่มีไฟล์แนบ</div>';
@@ -1459,6 +1519,8 @@ function buildDetailModalCardHtml(r) {
   if (isManagerRole && isPending && canApproveThis) {
     html += '<button type="button" class="btn-success dtApprove" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="อนุมัติ">✅ อนุมัติ</button>';
     html += '<button type="button" class="btn-danger dtReject" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ตีกลับ">❌ ตีกลับ</button>';
+  } else if (isManagerRole && isPending && isOwnRecord) {
+    html += '<div class="kz-waiting-note">⚠️ รายการของคุณเอง (ให้ผู้ตรวจท่านอื่นดำเนินการ)</div>';
   } else if (isManagerRole && isPending && !canApproveThis) {
     html += '<div class="kz-waiting-note">⏳ รอผู้ตรวจสอบที่เกี่ยวข้อง</div>';
   }
@@ -1481,7 +1543,8 @@ function buildMgrCardHtml(r) {
   const isPending = r.status === STATUS_PENDING_HEAD || r.status === STATUS_PENDING_DIRECTOR;
   const isDirectorUser = (CURRENT_USER.approverType || []).indexOf('ผู้จัดการ') > -1;
   const isHeadUser = (CURRENT_USER.approverType || []).indexOf('หัวหน้าแผนก') > -1;
-  const canApproveThis = (isHeadUser && r.status === STATUS_PENDING_HEAD) || (isDirectorUser && r.status === STATUS_PENDING_DIRECTOR);
+  const isOwnRecord = !!(CURRENT_USER && String(r.empId || '') === String(CURRENT_USER.id || ''));
+  const canApproveThis = !isOwnRecord && ((isHeadUser && r.status === STATUS_PENDING_HEAD) || (isDirectorUser && r.status === STATUS_PENDING_DIRECTOR));
 
   let html = '<div class="kz-card" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '">';
 
@@ -1507,10 +1570,10 @@ function buildMgrCardHtml(r) {
     html += '<span class="kz-result-label">📊 ผลลัพธ์เพิ่มเติม</span><div class="kz-result-box">' + escapeHtml(r.result) + '</div>';
   }
 
-  if (!isPending) {
+  if (r.headApprover || !isPending) {
     html += '<div class="kz-reviewed-box">' +
-      '<div><b style="color:var(--ink-soft);">ตรวจโดย:</b> ' + escapeHtml(r.reviewedBy || '-') + '</div>' +
-      '<div><b style="color:var(--ink-soft);">วันที่ตรวจ:</b> ' + escapeHtml(r.reviewedDate || '-') + '</div>' +
+      (r.headApprover ? '<div><b style="color:var(--ink-soft);">หัวหน้าแผนกอนุมัติ:</b> ' + escapeHtml(r.headApprover) + ' (' + escapeHtml(r.headApprovedDate || '-') + ')</div>' : '') +
+      (!isPending ? '<div><b style="color:var(--ink-soft);">ตรวจโดย:</b> ' + escapeHtml(r.reviewedBy || '-') + '</div><div><b style="color:var(--ink-soft);">วันที่ตรวจ:</b> ' + escapeHtml(r.reviewedDate || '-') + '</div>' : '') +
       (r.status === STATUS_REJECTED && r.rejectReason ? '<div style="color:var(--bad-600);"><b>เหตุผลที่ตีกลับ:</b> ' + escapeHtml(r.rejectReason) + '</div>' : '') +
       '</div>';
   }
@@ -1520,13 +1583,13 @@ function buildMgrCardHtml(r) {
     '<div class="kz-ba-row">' +
     '<div class="detail-ba-item before"><div class="ba-header">🔴 Before</div><div class="ba-body">' +
     (r.beforeImageUrl ?
-      '<div class="img-frame clickable"><img src="' + driveImageSrc(r.beforeImageUrl) + '" alt="รูปก่อนปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.beforeImageUrl) + '" data-label="Before" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
+      '<div class="img-frame clickable"><img src="' + escapeHtml(driveImageSrc(r.beforeImageUrl)) + '" alt="รูปก่อนปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.beforeImageUrl) + '" data-label="Before" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
       '<div class="ba-empty">ไม่มีรูปภาพ</div>') +
     '</div></div>' +
     '<div class="kz-ba-arrow">➜</div>' +
     '<div class="detail-ba-item after"><div class="ba-header">🟢 After</div><div class="ba-body">' +
     (r.afterImageUrl ?
-      '<div class="img-frame clickable"><img src="' + driveImageSrc(r.afterImageUrl) + '" alt="รูปหลังปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.afterImageUrl) + '" data-label="After" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
+      '<div class="img-frame clickable"><img src="' + escapeHtml(driveImageSrc(r.afterImageUrl)) + '" alt="รูปหลังปรับปรุง" loading="lazy" class="kz-zoom" data-full="' + escapeHtml(r.afterImageUrl) + '" data-label="After" onerror="this.parentElement.outerHTML=\'<div class=\\\'ba-empty\\\'>โหลดรูปไม่ได้</div>\'"></div>' :
       '<div class="ba-empty">ไม่มีรูปภาพ</div>') +
     '</div></div>' +
     '</div>';
@@ -1543,9 +1606,9 @@ function buildMgrCardHtml(r) {
   html += '<span class="kz-files-label">📎 ไฟล์แนบ' + (r.fileUrls && r.fileUrls.length ? ' (' + r.fileUrls.length + ' ไฟล์)' : '') + '</span>';
 
   let fileHtml = '';
-  if (r.formPdfUrl) fileHtml += '<a href="' + encodeURI(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📋 ฟอร์ม PDF</a>';
-  if (r.pdfUrl) fileHtml += '<a href="' + encodeURI(r.pdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📄 PDF</a>';
-  if (r.excelUrl) fileHtml += '<a href="' + encodeURI(r.excelUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📊 Excel</a>';
+  if (r.formPdfUrl) fileHtml += '<a href="' + safeUrl_(r.formPdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📋 ฟอร์ม PDF</a>';
+  if (r.pdfUrl) fileHtml += '<a href="' + safeUrl_(r.pdfUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📄 PDF</a>';
+  if (r.excelUrl) fileHtml += '<a href="' + safeUrl_(r.excelUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs">📊 Excel</a>';
   if (r.fileUrls && r.fileUrls.length > 0) fileHtml += renderFileAttachments(r.fileUrls);
 
   html += fileHtml ? '<div class="kz-files-list">' + fileHtml + '</div>' : '<div class="kz-files-empty">ไม่มีไฟล์แนบ</div>';
@@ -1556,6 +1619,8 @@ function buildMgrCardHtml(r) {
   if (isPending && canApproveThis) {
     html += '<button type="button" class="btnApprove btn-success" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="อนุมัติ">✅ อนุมัติ</button>';
     html += '<button type="button" class="btnReject btn-danger" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ตีกลับ">❌ ตีกลับ</button>';
+  } else if (isPending && isOwnRecord) {
+    html += '<div class="kz-waiting-note">⚠️ รายการของคุณเอง (ให้ผู้ตรวจท่านอื่นดำเนินการ)</div>';
   } else if (isPending && !canApproveThis) {
     html += '<div class="kz-waiting-note">⏳ รอผู้ตรวจสอบที่เกี่ยวข้อง</div>';
   }
@@ -1564,7 +1629,9 @@ function buildMgrCardHtml(r) {
     '<button type="button" class="btnHistory btn-secondary" data-id="' + escapeHtml(r.id) + '" aria-label="ดูประวัติการแก้ไข">📜 ดูประวัติ</button>' +
     '<button type="button" class="btnComment btn-secondary" data-id="' + escapeHtml(r.id) + '" aria-label="แสดงความคิดเห็น">💬 ความคิดเห็น</button>' +
     '</div>';
-  html += '<button type="button" class="btnDeleteMgr btn-secondary" style="color:var(--bad-600);" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ลบรายการ">🗑️ ลบรายการ</button>';
+  if (r.status !== STATUS_APPROVED || isDirectorUser) {
+    html += '<button type="button" class="btnDeleteMgr btn-secondary" style="color:var(--bad-600);" data-row="' + r.rowIndex + '" data-id="' + escapeHtml(r.id) + '" aria-label="ลบรายการ">🗑️ ลบรายการ</button>';
+  }
 
   html += '</div>'; 
   html += '</div>'; 
@@ -1577,10 +1644,14 @@ function buildMgrCardHtml(r) {
 
 function renderMgrTable() {
   const search = document.getElementById('mgrSearch').value.trim().toLowerCase();
+  const normSearchId = search.replace(/^0+/, '');
   const statusFilter = document.getElementById('mgrStatusFilter').value;
 
   const filtered = QUEUE_RECORDS.filter(function(r) {
+    const empIdLower = (r.empId || '').toLowerCase();
     const matchSearch = !search ||
+      empIdLower.indexOf(search) > -1 ||
+      (normSearchId && empIdLower.indexOf(normSearchId) > -1) ||
       (r.name || '').toLowerCase().indexOf(search) > -1 ||
       (r.title || '').toLowerCase().indexOf(search) > -1 ||
       (r.id || '').toLowerCase().indexOf(search) > -1 ||
@@ -1690,6 +1761,7 @@ function reviewRecord(rowIndex, id, decision, reason) {
         showSuccess(res.message);
         document.getElementById('detailModal').classList.add('hidden');
         DASHBOARD_DATA = null;
+        PROGRESS_EMPLOYEES = [];
         loadQueue();
         if (!document.getElementById('mgrHrDashView').classList.contains('hidden')) {
           loadHrDashboard(document.getElementById('hrDashYear').value);
@@ -1776,7 +1848,7 @@ function showVersionHistory(kaizenId) {
       html += '</div>';
 
       Swal.fire({
-        title: '📜 ประวัติการแก้ไข (' + kaizenId + ')',
+        title: '📜 ประวัติการแก้ไข (' + escapeHtml(kaizenId) + ')',
         html: html,
         confirmButtonColor: '#1B6E4C',
         width: '780px',
@@ -1816,18 +1888,21 @@ function loadComments(kaizenId) {
         let html = '';
         comments.forEach(function(c) {
           const date = c.timestamp ? new Date(c.timestamp).toLocaleString('th-TH') : '-';
-          const isOwn = c.userId === CURRENT_USER.id;
+          const isOwn = String(c.userId || '') === String((CURRENT_USER && CURRENT_USER.id) || '');
           html +=
             '<div class="rounded-lg p-3" style="background:var(--surface-tint); border:1px solid var(--line-soft);">' +
             '<div class="flex justify-between items-start">' +
             '<div><span class="font-semibold text-sm" style="color:var(--ink);">' + escapeHtml(c.userName || 'ไม่ระบุ') + '</span>' +
             '<span class="text-xs ml-2" style="color:var(--ink-faint);">' + date + '</span></div>' +
-            (isOwn ? '<button onclick="deleteComment(\'' + c.id + '\')" class="text-xs" style="color:var(--bad-600);border:none;background:none;cursor:pointer;" aria-label="ลบความคิดเห็น">ลบ</button>' : '') +
+            (isOwn ? '<button type="button" class="btnDeleteComment text-xs" data-comment-id="' + escapeHtml(c.id) + '" style="color:var(--bad-600);border:none;background:none;cursor:pointer;" aria-label="ลบความคิดเห็น">ลบ</button>' : '') +
             '</div>' +
             '<p class="text-sm mt-1 whitespace-pre-wrap">' + escapeHtml(c.comment) + '</p>' +
             '</div>';
         });
         list.innerHTML = html;
+        list.querySelectorAll('.btnDeleteComment').forEach(function(btn) {
+          btn.addEventListener('click', function() { deleteComment(this.dataset.commentId); });
+        });
       }
 
       document.getElementById('newComment').value = '';
@@ -1885,12 +1960,12 @@ function deleteComment(commentId) {
   });
 }
 
+let KNOWN_DEPARTMENTS_ = [];
 function showAdvancedSearch() {
-  const depts = [];
   QUEUE_RECORDS.forEach(function(r) {
-    if (r.department && depts.indexOf(r.department) === -1) depts.push(r.department);
+    if (r.department && KNOWN_DEPARTMENTS_.indexOf(r.department) === -1) KNOWN_DEPARTMENTS_.push(r.department);
   });
-  depts.sort();
+  const depts = KNOWN_DEPARTMENTS_.slice().sort();
 
   const categories = ['P', 'D', 'E', 'S', 'Q', 'E2', 'C', 'M'];
   const statuses = [STATUS_PENDING_HEAD, STATUS_PENDING_DIRECTOR, STATUS_APPROVED, STATUS_REJECTED];
@@ -1948,6 +2023,10 @@ function performAdvancedSearch(params) {
     .then(function(res) {
       hideLoading();
       if (!res.success) { showError(res.message); return; }
+      const mgrSearchEl = document.getElementById('mgrSearch');
+      const mgrStatusEl = document.getElementById('mgrStatusFilter');
+      if (mgrSearchEl) mgrSearchEl.value = '';
+      if (mgrStatusEl) mgrStatusEl.value = '';
       QUEUE_RECORDS = res.records || [];
       renderMgrKPI();
       renderMgrTable();
@@ -2286,6 +2365,7 @@ function saveProgressCountForRow(btn) {
       btn.textContent = originalText;
       if (res.success) {
         if (tr) tr.classList.remove('count-row-dirty');
+        DASHBOARD_DATA = null;
         loadMonthlyProgress(beYear);
         showSuccess('บันทึกจำนวนสำเร็จ');
       } else showError(res.message);
@@ -2314,11 +2394,15 @@ function getFilteredEmployeeManageList_() {
   const search = searchInput ? searchInput.value.trim().toLowerCase() : '';
 
   return EMP_MANAGE_LIST.filter(function(e) {
-    return !search ||
-      (e.empId || '').toLowerCase().indexOf(search) > -1 ||
+    if (!search) return true;
+    const fullName = [e.prefix, e.firstName, e.lastName].filter(Boolean).join(' ').toLowerCase();
+    return (e.empId || '').toLowerCase().indexOf(search) > -1 ||
       (e.firstName || '').toLowerCase().indexOf(search) > -1 ||
       (e.lastName || '').toLowerCase().indexOf(search) > -1 ||
-      (e.department || '').toLowerCase().indexOf(search) > -1;
+      fullName.indexOf(search) > -1 ||
+      (e.department || '').toLowerCase().indexOf(search) > -1 ||
+      (e.position || '').toLowerCase().indexOf(search) > -1 ||
+      (e.plant || '').toLowerCase().indexOf(search) > -1;
   });
 }
 
@@ -2497,6 +2581,18 @@ function saveEmployeeRow(btn) {
     Swal.fire({ icon: 'warning', title: 'กรุณากรอกรหัสพนักงาน', confirmButtonColor: '#1B6E4C' });
     return;
   }
+  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+    Swal.fire({ icon: 'warning', title: 'รูปแบบอีเมลไม่ถูกต้อง', confirmButtonColor: '#1B6E4C' });
+    return;
+  }
+  if (data.tasks !== '' && (isNaN(Number(data.tasks)) || Number(data.tasks) < 0 || !Number.isInteger(Number(data.tasks)))) {
+    Swal.fire({ icon: 'warning', title: 'เป้าหมาย (Tasks) ต้องเป็นจำนวนเต็มที่ไม่ติดลบ', confirmButtonColor: '#1B6E4C' });
+    return;
+  }
+  if (data.done !== '' && (isNaN(Number(data.done)) || Number(data.done) < 0 || !Number.isInteger(Number(data.done)))) {
+    Swal.fire({ icon: 'warning', title: 'ทำแล้ว (Done) ต้องเป็นจำนวนเต็มที่ไม่ติดลบ', confirmButtonColor: '#1B6E4C' });
+    return;
+  }
 
   btn.disabled = true;
   const originalText = btn.textContent;
@@ -2521,6 +2617,8 @@ function saveEmployeeRow(btn) {
       btn.textContent = originalText;
       if (res.success) {
         tr.classList.remove('count-row-dirty');
+        DASHBOARD_DATA = null;
+        PROGRESS_EMPLOYEES = [];
         showSuccess(res.message);
         loadEmployeeManage();
       } else {
@@ -2557,6 +2655,8 @@ function confirmDeleteEmployeeRow(btn) {
         .then(function(res) {
           hideLoading();
           if (res.success) {
+            DASHBOARD_DATA = null;
+            PROGRESS_EMPLOYEES = [];
             showSuccess(res.message);
             loadEmployeeManage();
           } else showError(res.message);
@@ -2593,8 +2693,23 @@ function openAddEmployeeModal() {
     padding: '1.5rem',
     preConfirm: function() {
       const empId = document.getElementById('newEmpId').value.trim();
+      const email = document.getElementById('newEmpEmail').value.trim();
+      const tasks = document.getElementById('newEmpTasks').value.trim();
+      const done = document.getElementById('newEmpDone').value.trim();
       if (!empId) {
         Swal.showValidationMessage('กรุณากรอกรหัสพนักงาน');
+        return false;
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        Swal.showValidationMessage('รูปแบบอีเมลไม่ถูกต้อง');
+        return false;
+      }
+      if (tasks !== '' && (isNaN(Number(tasks)) || Number(tasks) < 0 || !Number.isInteger(Number(tasks)))) {
+        Swal.showValidationMessage('เป้าหมาย (Tasks) ต้องเป็นจำนวนเต็มที่ไม่ติดลบ');
+        return false;
+      }
+      if (done !== '' && (isNaN(Number(done)) || Number(done) < 0 || !Number.isInteger(Number(done)))) {
+        Swal.showValidationMessage('ทำแล้ว (Done) ต้องเป็นจำนวนเต็มที่ไม่ติดลบ');
         return false;
       }
       return {
@@ -2605,9 +2720,9 @@ function openAddEmployeeModal() {
         department: document.getElementById('newEmpDept').value.trim(),
         position: document.getElementById('newEmpPosition').value.trim(),
         plant: document.getElementById('newEmpPlant').value.trim(),
-        email: document.getElementById('newEmpEmail').value.trim(),
-        tasks: document.getElementById('newEmpTasks').value.trim(),
-        done: document.getElementById('newEmpDone').value.trim()
+        email: email,
+        tasks: tasks,
+        done: done
       };
     }
   }).then(function(result) {
@@ -2617,6 +2732,8 @@ function openAddEmployeeModal() {
         .then(function(res) {
           hideLoading();
           if (res.success) {
+            DASHBOARD_DATA = null;
+            PROGRESS_EMPLOYEES = [];
             showSuccess(res.message);
             loadEmployeeManage();
           } else showError(res.message);
@@ -2629,13 +2746,27 @@ function openAddEmployeeModal() {
 function openForm(recordToEdit) {
   currentTransactionId = null;
   isSubmitting = false;
+  removeBeforeImageFlag = false;
+  removeAfterImageFlag = false;
 
   document.getElementById('formModal').classList.remove('hidden');
   document.getElementById('kaizenForm').reset();
   document.getElementById('beforeImageInput').value = '';
   document.getElementById('afterImageInput').value = '';
-  document.getElementById('beforeImageContainer').classList.add('hidden');
-  document.getElementById('afterImageContainer').classList.add('hidden');
+  const beforeContainerEl = document.getElementById('beforeImageContainer');
+  const afterContainerEl = document.getElementById('afterImageContainer');
+  const beforePreviewEl = document.getElementById('beforeImagePreview');
+  const afterPreviewEl = document.getElementById('afterImagePreview');
+  const btnRemoveBeforeEl = document.getElementById('btnRemoveBeforeImage');
+  const btnRemoveAfterEl = document.getElementById('btnRemoveAfterImage');
+  beforeContainerEl.classList.add('hidden');
+  afterContainerEl.classList.add('hidden');
+  beforeContainerEl.onclick = null;
+  afterContainerEl.onclick = null;
+  if (beforePreviewEl) beforePreviewEl.src = '';
+  if (afterPreviewEl) afterPreviewEl.src = '';
+  if (btnRemoveBeforeEl) btnRemoveBeforeEl.classList.add('hidden');
+  if (btnRemoveAfterEl) btnRemoveAfterEl.classList.add('hidden');
   document.getElementById('editRowIndex').value = '';
   document.getElementById('editKaizenId').value = '';
   document.getElementById('multiFileInput').value = '';
@@ -2658,7 +2789,9 @@ function openForm(recordToEdit) {
 
   const rejectBanner = document.getElementById('rejectBanner');
   const btnSubmit = document.getElementById('btnSubmit');
+  const btnSaveDraft = document.getElementById('btnSaveDraft');
   btnSubmit.disabled = false;
+  if (btnSaveDraft) btnSaveDraft.disabled = false;
   btnSubmit.innerHTML =
     '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> บันทึก';
 
@@ -2721,21 +2854,25 @@ function openForm(recordToEdit) {
     if (recordToEdit.beforeImageUrl) {
       const beforeContainer = document.getElementById('beforeImageContainer');
       const beforeImg = document.getElementById('beforeImagePreview');
+      const btnRemoveBefore = document.getElementById('btnRemoveBeforeImage');
       beforeContainer.classList.remove('hidden');
       beforeImg.classList.remove('img-loading');
       beforeImg.src = driveImageSrc(recordToEdit.beforeImageUrl);
       beforeContainer.onclick = function() { openImageViewer(recordToEdit.beforeImageUrl, 'Before (เดิม)'); };
       beforeContainer.title = 'คลิกเพื่อดูรูปภาพเดิม';
+      if (btnRemoveBefore) btnRemoveBefore.classList.remove('hidden');
     }
 
     if (recordToEdit.afterImageUrl) {
       const afterContainer = document.getElementById('afterImageContainer');
       const afterImg = document.getElementById('afterImagePreview');
+      const btnRemoveAfter = document.getElementById('btnRemoveAfterImage');
       afterContainer.classList.remove('hidden');
       afterImg.classList.remove('img-loading');
       afterImg.src = driveImageSrc(recordToEdit.afterImageUrl);
       afterContainer.onclick = function() { openImageViewer(recordToEdit.afterImageUrl, 'After (เดิม)'); };
       afterContainer.title = 'คลิกเพื่อดูรูปภาพเดิม';
+      if (btnRemoveAfter) btnRemoveAfter.classList.remove('hidden');
     }
 
     if (recordToEdit.date) {
@@ -2786,13 +2923,27 @@ function closeForm() {
   document.getElementById('kaizenForm').reset();
   document.getElementById('beforeImageInput').value = '';
   document.getElementById('afterImageInput').value = '';
-  document.getElementById('beforeImageContainer').classList.add('hidden');
-  document.getElementById('afterImageContainer').classList.add('hidden');
+  const beforeContainerEl = document.getElementById('beforeImageContainer');
+  const afterContainerEl = document.getElementById('afterImageContainer');
+  const beforePreviewEl = document.getElementById('beforeImagePreview');
+  const afterPreviewEl = document.getElementById('afterImagePreview');
+  const btnRemoveBeforeEl = document.getElementById('btnRemoveBeforeImage');
+  const btnRemoveAfterEl = document.getElementById('btnRemoveAfterImage');
+  beforeContainerEl.classList.add('hidden');
+  afterContainerEl.classList.add('hidden');
+  beforeContainerEl.onclick = null;
+  afterContainerEl.onclick = null;
+  if (beforePreviewEl) beforePreviewEl.src = '';
+  if (afterPreviewEl) afterPreviewEl.src = '';
+  if (btnRemoveBeforeEl) btnRemoveBeforeEl.classList.add('hidden');
+  if (btnRemoveAfterEl) btnRemoveAfterEl.classList.add('hidden');
   document.getElementById('editRowIndex').value = '';
   document.getElementById('editKaizenId').value = '';
   document.getElementById('multiFileInput').value = '';
   selectedFiles = [];
   existingFileUrlsForEdit = [];
+  removeBeforeImageFlag = false;
+  removeAfterImageFlag = false;
   renderSelectedFilesList();
   renderExistingFilesList();
   clearCategories();
@@ -2877,31 +3028,40 @@ function onSubmit(e) {
     payload.id = kaizenId;
     payload.kaizenId = kaizenId;
     payload.existingFileUrls = existingFileUrlsForEdit;
+    payload.removeBeforeImage = removeBeforeImageFlag;
+    payload.removeAfterImage = removeAfterImageFlag;
   }
 
   btnSubmit.disabled = true;
+  const btnSaveDraftEl = document.getElementById('btnSaveDraft');
+  if (btnSaveDraftEl) btnSaveDraftEl.disabled = true;
   const btnSubmitOriginalHtml =
     '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> บันทึก';
   btnSubmit.innerHTML = '⏳ กำลังบันทึก...';
 
-  const steps = PROCESS_STEPS_SUBMIT;
-  openProcessingModal(steps, rowIndex ? 'กำลังแก้ไขและส่ง Kaizen ใหม่ (' + kaizenId + ')' : 'กำลังบันทึก Kaizen ใหม่');
+  const steps = isDraft ? PROCESS_STEPS_DRAFT : PROCESS_STEPS_SUBMIT;
+  const modalTitle = isDraft
+    ? (rowIndex ? 'กำลังบันทึกฉบับร่าง (' + kaizenId + ')' : 'กำลังบันทึกฉบับร่าง')
+    : (rowIndex ? 'กำลังแก้ไขและส่ง Kaizen ใหม่ (' + kaizenId + ')' : 'กำลังบันทึก Kaizen ใหม่');
+  openProcessingModal(steps, modalTitle);
   setProcessingStep(steps, 'validate', 'done');
 
   const restoreSubmitButton = function() {
     isSubmitting = false;
     currentTransactionId = null;
     btnSubmit.disabled = false;
+    if (btnSaveDraftEl) btnSaveDraftEl.disabled = false;
     btnSubmit.innerHTML = btnSubmitOriginalHtml;
   };
 
   const finish = function(payloadWithFile) {
     const action = rowIndex ? 'resubmitKaizenRecord' : 'addKaizenRecordWithMultipleFiles';
+    const serverStepIds = isDraft ? ['save'] : ['save', 'pdf', 'email'];
 
     setProcessingStep(steps, 'upload', 'active');
     const cycleStartTimer = setTimeout(function() {
       setProcessingStep(steps, 'upload', 'done');
-      cycleServerSteps(steps, ['save', 'pdf', 'email'], 1100);
+      cycleServerSteps(steps, serverStepIds, 1100);
     }, 500);
 
     callAppsScript(action, payloadWithFile)
@@ -2911,7 +3071,7 @@ function onSubmit(e) {
         restoreSubmitButton();
 
         if (res.success) {
-          ['upload', 'save', 'pdf', 'email'].forEach(function(id) { setProcessingStep(steps, id, 'done'); });
+          ['upload'].concat(serverStepIds).forEach(function(id) { setProcessingStep(steps, id, 'done'); });
           setProcessingStep(steps, 'done', 'done');
           setTimeout(function() {
             closeProcessingModal();
@@ -3124,34 +3284,90 @@ function bindEvents() {
   document.getElementById('dYear').addEventListener('change', updateDayOptions);
 
   document.getElementById('beforeImageInput').addEventListener('change', function() {
-    const f = this.files[0];
+    const inputEl = this;
+    const f = inputEl.files[0];
     const container = document.getElementById('beforeImageContainer');
-    if (!f) { container.classList.add('hidden'); return; }
-    container.classList.remove('hidden');
     const preview = document.getElementById('beforeImagePreview');
+    const btnRemove = document.getElementById('btnRemoveBeforeImage');
+    if (!f) { container.classList.add('hidden'); if (btnRemove) btnRemove.classList.add('hidden'); return; }
+    if (f.type && !f.type.startsWith('image/')) {
+      inputEl.value = '';
+      container.classList.add('hidden');
+      if (btnRemove) btnRemove.classList.add('hidden');
+      showError('กรุณาเลือกไฟล์รูปภาพเท่านั้น');
+      return;
+    }
+    container.classList.remove('hidden');
+    if (btnRemove) btnRemove.classList.remove('hidden');
+    removeBeforeImageFlag = false;
     preview.classList.add('img-loading');
     readFileAsDataUrl(f).then(function(dataUrl) {
       preview.onload = function() { preview.classList.remove('img-loading'); };
       preview.onerror = function() { preview.classList.remove('img-loading'); };
       preview.src = dataUrl;
       container.onclick = function() { openImageViewer(dataUrl, 'Before (ใหม่)'); };
-    }).catch(function() { container.classList.add('hidden'); });
+    }).catch(function(err) {
+      inputEl.value = '';
+      container.classList.add('hidden');
+      if (btnRemove) btnRemove.classList.add('hidden');
+      showError(err);
+    });
   });
 
   document.getElementById('afterImageInput').addEventListener('change', function() {
-    const f = this.files[0];
+    const inputEl = this;
+    const f = inputEl.files[0];
     const container = document.getElementById('afterImageContainer');
-    if (!f) { container.classList.add('hidden'); return; }
-    container.classList.remove('hidden');
     const preview = document.getElementById('afterImagePreview');
+    const btnRemove = document.getElementById('btnRemoveAfterImage');
+    if (!f) { container.classList.add('hidden'); if (btnRemove) btnRemove.classList.add('hidden'); return; }
+    if (f.type && !f.type.startsWith('image/')) {
+      inputEl.value = '';
+      container.classList.add('hidden');
+      if (btnRemove) btnRemove.classList.add('hidden');
+      showError('กรุณาเลือกไฟล์รูปภาพเท่านั้น');
+      return;
+    }
+    container.classList.remove('hidden');
+    if (btnRemove) btnRemove.classList.remove('hidden');
+    removeAfterImageFlag = false;
     preview.classList.add('img-loading');
     readFileAsDataUrl(f).then(function(dataUrl) {
       preview.onload = function() { preview.classList.remove('img-loading'); };
       preview.onerror = function() { preview.classList.remove('img-loading'); };
       preview.src = dataUrl;
       container.onclick = function() { openImageViewer(dataUrl, 'After (ใหม่)'); };
-    }).catch(function() { container.classList.add('hidden'); });
+    }).catch(function(err) {
+      inputEl.value = '';
+      container.classList.add('hidden');
+      if (btnRemove) btnRemove.classList.add('hidden');
+      showError(err);
+    });
   });
+
+  const btnRemoveBefore = document.getElementById('btnRemoveBeforeImage');
+  if (btnRemoveBefore) {
+    btnRemoveBefore.addEventListener('click', function() {
+      document.getElementById('beforeImageInput').value = '';
+      document.getElementById('beforeImageContainer').classList.add('hidden');
+      document.getElementById('beforeImageContainer').onclick = null;
+      document.getElementById('beforeImagePreview').src = '';
+      this.classList.add('hidden');
+      removeBeforeImageFlag = true;
+    });
+  }
+
+  const btnRemoveAfter = document.getElementById('btnRemoveAfterImage');
+  if (btnRemoveAfter) {
+    btnRemoveAfter.addEventListener('click', function() {
+      document.getElementById('afterImageInput').value = '';
+      document.getElementById('afterImageContainer').classList.add('hidden');
+      document.getElementById('afterImageContainer').onclick = null;
+      document.getElementById('afterImagePreview').src = '';
+      this.classList.add('hidden');
+      removeAfterImageFlag = true;
+    });
+  }
 
   document.getElementById('multiFileInput').addEventListener('change', function() {
     handleMultiFileSelect(this.files);
@@ -3170,14 +3386,16 @@ function bindEvents() {
     const viewer = document.getElementById('imageViewerModal');
     if (ev.key === 'Escape' && viewer) { viewer.remove(); return; }
     if (ev.key === 'Escape') {
-      if (!document.getElementById('formModal').classList.contains('hidden')) {
-        if (!isSubmitting) closeForm();
+      if (!document.getElementById('commentModal').classList.contains('hidden')) {
+        closeCommentModal();
       } else if (!document.getElementById('detailModal').classList.contains('hidden')) {
         document.getElementById('detailModal').classList.add('hidden');
-      } else if (!document.getElementById('commentModal').classList.contains('hidden')) {
-        closeCommentModal();
+      } else if (!document.getElementById('formModal').classList.contains('hidden')) {
+        if (!isSubmitting) closeForm();
       } else if (!document.getElementById('empHistoryModal').classList.contains('hidden')) {
         document.getElementById('empHistoryModal').classList.add('hidden');
+        currentEmpHistoryEmpId = null;
+        currentEmpHistoryEmpName = null;
       }
     }
     if (ev.key === 'n' && ev.ctrlKey && CURRENT_USER && CURRENT_USER.role === 'employee') {
@@ -3217,8 +3435,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       })
       .catch(function() {
+        // ขัดข้องชั่วคราว (เน็ต/เซิร์ฟเวอร์) ไม่ล้าง session ให้ลองเข้าใหม่ได้โดยไม่ต้องพิมพ์รหัสซ้ำ
         hideLoading();
-        clearSession();
         document.getElementById('loginScreen').classList.remove('hidden');
       });
   } else {

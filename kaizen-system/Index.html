@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -498,6 +498,7 @@
                     <div id="beforeImageContainer" class="mt-2 hidden img-frame sm clickable">
                       <img id="beforeImagePreview" class="img-loading" alt="รูปภาพก่อนปรับปรุง" loading="lazy">
                     </div>
+                    <button type="button" id="btnRemoveBeforeImage" class="hidden mt-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg" style="color:var(--bad-600); background:var(--bad-50); border:1px solid #F3C6C2; cursor:pointer;">✕ ลบรูปภาพก่อนปรับปรุง</button>
                     <label class="text-xs font-semibold block mt-2" style="color:var(--ink-soft);" for="beforeProblem">1. ปัญหาที่พบ</label>
                     <textarea id="beforeProblem" rows="3" class="input-field resize-y text-sm" placeholder="อธิบายปัญหาที่พบ..."></textarea>
                   </div>
@@ -510,6 +511,7 @@
                     <div id="afterImageContainer" class="mt-2 hidden img-frame sm clickable">
                       <img id="afterImagePreview" class="img-loading" alt="รูปภาพหลังปรับปรุง" loading="lazy">
                     </div>
+                    <button type="button" id="btnRemoveAfterImage" class="hidden mt-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg" style="color:var(--bad-600); background:var(--bad-50); border:1px solid #F3C6C2; cursor:pointer;">✕ ลบรูปภาพหลังปรับปรุง</button>
                     <label class="text-xs font-semibold block mt-2" style="color:var(--ink-soft);" for="afterSolution">2. แก้ไขด้วยวิธีใด</label>
                     <textarea id="afterSolution" rows="3" class="input-field resize-y text-sm" placeholder="อธิบายวิธีการแก้ไข..."></textarea>
                   </div>
@@ -631,6 +633,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

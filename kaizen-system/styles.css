@@ -730,6 +730,31 @@ body {
   transform: translateX(0) translateY(0);
 }
 
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]::after,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]::after {
+  left: auto;
+  right: 0;
+  transform: translateX(0) translateY(4px);
+}
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]:hover::after,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]:hover::after,
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]:focus-visible::after,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]:focus-visible::after {
+  transform: translateX(0) translateY(0);
+}
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]::before,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]::before {
+  left: auto;
+  right: 18px;
+  transform: translateX(0) translateY(4px);
+}
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]:hover::before,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]:hover::before,
+#kaizenTypeGrid .category-checkbox:nth-child(4n)[data-tooltip]:focus-visible::before,
+#categoryGrid .category-checkbox:nth-child(4n)[data-tooltip]:focus-visible::before {
+  transform: translateX(0) translateY(0);
+}
+
 @media (max-width: 639px) {
   .category-checkbox[data-tooltip]::after {
     max-width: 190px;
@@ -792,7 +817,6 @@ body {
 
 .data-table tbody tr {
   transition: background .12s ease;
-  cursor: pointer;
 }
 
 .data-table tbody tr:hover {

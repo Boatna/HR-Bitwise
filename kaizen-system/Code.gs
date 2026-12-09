@@ -184,24 +184,30 @@ function doPost(e) {
         result = getEmployeeKaizenHistory(params.payload);
         break;
       case 'autoRepairAllSheets':
+        requireDirector_(params.payload);
         result = autoRepairAllSheets();
         break;
       case 'setupDatabase':
+        requireDirector_(params.payload);
         result = setupDatabase();
         break;
       case 'repairDepartmentNames':
+        requireDirector_(params.payload);
         result = repairDepartmentNames();
         break;
       case 'syncManagerDepartments':
+        requireDirector_(params.payload);
         result = syncManagerDepartments();
         break;
       case 'repairDataColumnAlignment':
+        requireDirector_(params.payload);
         result = repairDataColumnAlignment();
         break;
       case 'debugReviewQueue':
         result = debugReviewQueue(params.payload && params.payload.reviewerId);
         break;
       case 'getEmailLogs':
+        requireDirector_(params.payload);
         result = getEmailLogs(params.payload);
         break;
       case 'getAllEmployeesRaw':
@@ -591,7 +597,7 @@ function extractDriveFileIdFromUrl_(url) {
 
 // CacheService เก็บได้ไม่เกิน ~100KB ต่อ key ถ้าข้อมูลใหญ่กว่านี้ cache.put จะล้มเหลวเงียบ ๆ
 // จึงแบ่งเก็บเป็นชิ้นเล็ก (chunk) เพื่อให้ cache ทำงานได้จริงเมื่อข้อมูลเพิ่มขึ้น
-const CACHE_CHUNK_SIZE_ = 30000;
+const CACHE_CHUNK_SIZE_ = 20000;
 
 function cachePutLarge_(key, obj, ttlSeconds) {
   try {
@@ -640,6 +646,7 @@ function cacheRemoveLarge_(key) {
 function clearKaizenCache_() {
   cacheRemoveLarge_('kaizen_records_all');
   cacheRemoveLarge_('employees_list');
+  cacheRemoveLarge_('managers_list');
   try {
     CacheService.getScriptCache().removeAll(['kaizen_records_all', 'employees_list', 'employees_all_list']);
   } catch (e) {}
@@ -838,12 +845,13 @@ function getEmployees() {
     }
     
     const lastRow = sh.getLastRow();
-    if (lastRow < 2) return [];
+    if (lastRow < 1) return [];
 
     const headerRow = sh.getRange(1, 1, 1, 11).getValues()[0];
     const isHeaderRow = headerRow.some(h => String(h).trim() === 'EmpID' || String(h).trim() === 'Name');
     
     let startRow = isHeaderRow ? 2 : 1;
+    if (lastRow < startRow) return [];
     const values = sh.getRange(startRow, 1, lastRow - startRow + 1, 11).getValues();
 
     const employees = [];
@@ -851,8 +859,8 @@ function getEmployees() {
       const empId = normalizeEmpId_(row[0]);
       if (!empId) return;
       
-      let name = row[1] || '';
-      if (typeof name === 'string' && name.indexOf('=') === 0) {
+      let name = String(row[1] || '').trim();
+      if (!name || name.indexOf('=') === 0) {
         const prefix = String(row[5] || '').trim();
         const firstName = String(row[6] || '').trim();
         const lastName = String(row[7] || '').trim();
@@ -894,6 +902,14 @@ function getEmployeesAllList_() {
 }
 
 function getManagers() {
+  const cached = cacheGetLarge_('managers_list');
+  if (cached) return { success: true, managers: cached };
+  const res = getManagersUncached_();
+  if (res && res.success) cachePutLarge_('managers_list', res.managers, 60);
+  return res;
+}
+
+function getManagersUncached_() {
   try {
     let managers = [];
     try {
@@ -968,21 +984,27 @@ function getKaizenRecords() {
     if (dateObj && isNaN(dateObj.getTime())) dateObj = null; // กันค่าวันที่เพี้ยนทำให้ทั้งระบบพัง
 
     let categories = {};
+    let parsedCategoriesOk = false;
     if (row[11]) {
       try {
-        categories = JSON.parse(row[11]);
-      } catch (e) {
-        categories = {
-          P: !!row[15],
-          D: !!row[16],
-          E: !!row[17],
-          S: !!row[18],
-          Q: !!row[19],
-          E2: !!row[20],
-          C: !!row[21],
-          M: !!row[22]
-        };
-      }
+        const parsed = JSON.parse(row[11]);
+        if (parsed && typeof parsed === 'object') {
+          categories = parsed;
+          parsedCategoriesOk = true;
+        }
+      } catch (e) {}
+    }
+    if (!parsedCategoriesOk) {
+      categories = {
+        P: !!row[15],
+        D: !!row[16],
+        E: !!row[17],
+        S: !!row[18],
+        Q: !!row[19],
+        E2: !!row[20],
+        C: !!row[21],
+        M: !!row[22]
+      };
     }
 
     let status = row[14] ? String(row[14]).trim() : CONFIG.STATUS_PENDING_HEAD;
@@ -1095,9 +1117,10 @@ function generateNextId_(sh, beYear) {
   }
 
   const next = maxRunning + 1;
+  const paddedNext = next < 10000 ? ('0000' + next).slice(-4) : String(next);
   const timestamp = new Date().getTime().toString().slice(-6);
   const random = Math.random().toString(36).substring(2, 6);
-  return prefix + ('0000' + next).slice(-4) + '_' + timestamp + random;
+  return prefix + paddedNext + '_' + timestamp + random;
 }
 
 function saveVersionHistory_(kaizenId, rowIndex, action, oldData, newData, userId, userName) {
@@ -1115,12 +1138,17 @@ function saveVersionHistory_(kaizenId, rowIndex, action, oldData, newData, userI
       ]);
     }
 
-    const allData = historySheet.getDataRange().getValues();
+    // อ่านเฉพาะคอลัมน์ KaizenID (B) และ Version (J) ไม่ดึง OldData/NewData ก้อนใหญ่ทั้งชีต
     let version = 1;
-    for (let i = 1; i < allData.length; i++) {
-      if (String(allData[i][1]) === String(kaizenId)) {
-        const v = parseInt(allData[i][9], 10);
-        if (!isNaN(v) && v >= version) version = v + 1;
+    const histLastRow = historySheet.getLastRow();
+    if (histLastRow >= 2) {
+      const idCol = historySheet.getRange(2, 2, histLastRow - 1, 1).getValues();
+      const verCol = historySheet.getRange(2, 10, histLastRow - 1, 1).getValues();
+      for (let i = 0; i < idCol.length; i++) {
+        if (String(idCol[i][0]) === String(kaizenId)) {
+          const v = parseInt(verCol[i][0], 10);
+          if (!isNaN(v) && v >= version) version = v + 1;
+        }
       }
     }
 
@@ -1160,11 +1188,11 @@ function getKaizenHistory(payload) {
       if (String(data[i][1]) === String(kaizenId)) {
         history.push({
           version: parseInt(data[i][9], 10) || 0,
-          action: data[i][3] || '',
+          action: String(data[i][3] || ''),
           oldData: data[i][4] ? safeJSONParse_(data[i][4]) : null,
           newData: data[i][5] ? safeJSONParse_(data[i][5]) : null,
-          userId: data[i][6] || '',
-          userName: data[i][7] || 'System',
+          userId: normalizeEmpId_(data[i][6]) || String(data[i][6] || ''),
+          userName: String(data[i][7] || 'System'),
           timestamp: data[i][8] ? new Date(data[i][8]) : null,
           rowIndex: parseInt(data[i][2], 10) || 0
         });
@@ -1261,11 +1289,7 @@ function deleteKaizenRecord(payload) {
         actorId = payload.empId;
         actorName = 'พนักงานเจ้าของรายการ';
       } else if (payload.reviewerId) {
-        const managerResult = getManagers();
-        const managers = managerResult.success ? managerResult.managers : [];
-        const reviewer = managers.find(m =>
-          String(m.id || '').trim() === String(payload.reviewerId || '').trim()
-        );
+        const reviewer = isAuthorizedManager_(payload.reviewerId);
         if (reviewer) {
           const isDirectorReviewer = (reviewer.approverType || []).indexOf('ผู้จัดการ') > -1;
           if (recordStatus === CONFIG.STATUS_APPROVED && !isDirectorReviewer) {
@@ -1308,6 +1332,34 @@ function deleteKaizenRecord(payload) {
   }
 }
 
+function validateUploadSizes_(payload) {
+  let totalSize = 0;
+  if (payload.files && payload.files.length > 0) {
+    for (let i = 0; i < payload.files.length; i++) {
+      const fileData = payload.files[i];
+      const fileSize = fileData.size || (fileData.base64 ? (fileData.base64.length * 3 / 4) : 0);
+      if (fileSize > CONFIG.MAX_FILE_SIZE) {
+        throw new Error('ไฟล์ "' + fileData.name + '" มีขนาดใหญ่เกินไป (' + (fileSize / 1024 / 1024).toFixed(2) + ' MB) จำกัดไม่เกิน 10 MB');
+      }
+      totalSize += fileSize;
+    }
+  }
+  const checkImg = function (b64, label) {
+    if (!b64) return 0;
+    const raw = String(b64).indexOf(',') > -1 ? String(b64).split(',')[1] : String(b64);
+    const sz = raw.length * 0.75;
+    if (sz > CONFIG.MAX_FILE_SIZE) {
+      throw new Error('รูปภาพ ' + label + ' มีขนาดใหญ่เกินไป (' + (sz / 1024 / 1024).toFixed(2) + ' MB) จำกัดไม่เกิน 10 MB');
+    }
+    return sz;
+  };
+  totalSize += checkImg(payload.beforeImageBase64, 'Before');
+  totalSize += checkImg(payload.afterImageBase64, 'After');
+  if (totalSize > CONFIG.MAX_TOTAL_UPLOAD_SIZE) {
+    throw new Error('ขนาดไฟล์รวมเกิน 25 MB กรุณาลดขนาดหรือจำนวนไฟล์');
+  }
+}
+
 function addKaizenRecordWithMultipleFiles(payload) {
   try {
     assertConfig_();
@@ -1330,20 +1382,7 @@ function addKaizenRecordWithMultipleFiles(payload) {
       throw new Error('หัวข้อ Kaizen ยาวเกิน 200 ตัวอักษร');
     }
 
-    if (payload.files && payload.files.length > 0) {
-      let totalSize = 0;
-      for (let i = 0; i < payload.files.length; i++) {
-        const fileData = payload.files[i];
-        const fileSize = fileData.size || (fileData.base64 ? (fileData.base64.length * 3 / 4) : 0);
-        if (fileSize > CONFIG.MAX_FILE_SIZE) {
-          throw new Error('ไฟล์ "' + fileData.name + '" มีขนาดใหญ่เกินไป (' + (fileSize / 1024 / 1024).toFixed(2) + ' MB) จำกัดไม่เกิน 10 MB');
-        }
-        totalSize += fileSize;
-      }
-      if (totalSize > CONFIG.MAX_TOTAL_UPLOAD_SIZE) {
-        throw new Error('ขนาดไฟล์รวมเกิน 25 MB กรุณาลดขนาดหรือจำนวนไฟล์');
-      }
-    }
+    validateUploadSizes_(payload);
 
     let dateObj;
     if (payload.date) {
@@ -1404,9 +1443,9 @@ function addKaizenRecordWithMultipleFiles(payload) {
         } catch (imgErr) { fileErrors.push({ name: 'รูปภาพ Before/After', error: imgErr.message }); }
       }
 
-      const lastCol = sh.getLastColumn();
-      if (lastCol < 35) {
-        sh.insertColumns(lastCol + 1, 35 - lastCol);
+      const maxCols = sh.getMaxColumns();
+      if (maxCols < 35) {
+        sh.insertColumnsAfter(maxCols, 35 - maxCols);
       }
 
       const rowData = [
@@ -1697,7 +1736,11 @@ function getPersonEmailById_(id) {
 
     const managerResult = getManagers();
     const managers = managerResult.success ? managerResult.managers : [];
-    const mgr = managers.find(m => String(m.id || '').trim() === idStr);
+    const normId = normalizeEmpId_(idStr);
+    const mgr = managers.find(m =>
+      normalizeEmpId_(m.id) === normId ||
+      String(m.id || '').trim() === idStr
+    );
     return mgr ? (mgr.email || '') : '';
   } catch (e) {
     return '';
@@ -1781,7 +1824,7 @@ function getEmployeeEmailWithFallback_(empId) {
   try {
     const managerResult = getManagers();
     const managers = managerResult.success ? managerResult.managers : [];
-    const mgr = managers.find(m => String(m.id || '').trim() === id);
+    const mgr = managers.find(m => normalizeEmpId_(m.id) === id || String(m.id || '').trim() === id);
     if (mgr && isValidEmail_(mgr.email)) return mgr.email.trim();
   } catch (e) {}
 
@@ -1911,7 +1954,7 @@ function sendCommentEmail_(record, comment, userName, authorId) {
   const authorEmail = authorId ? getPersonEmailById_(authorId) : '';
 
   const toList = [];
-  const empEmail = getEmployeeEmailById_(record.empId);
+  const empEmail = getEmployeeEmailWithFallback_(record.empId);
   if (empEmail && empEmail !== authorEmail) toList.push(empEmail);
 
   const reviewerEmails = getReviewerEmailsForDepartment_(record.department);
@@ -1951,7 +1994,10 @@ function sendCommentEmail_(record, comment, userName, authorId) {
   try {
     MailApp.sendEmail(toList.join(','), '[ความคิดเห็น] ' + record.id + ' - ' + record.title,
       'มีความคิดเห็นใหม่ใน Kaizen นี้', options);
-  } catch (e) {}
+    logEmailAttempt_('comment', record.id, toList, 'SENT', '');
+  } catch (e) {
+    logEmailAttempt_('comment', record.id, toList, 'FAILED', e.message);
+  }
 }
 
 function addComment(payload) {
@@ -2009,10 +2055,10 @@ function getComments(kaizenId) {
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][1]) === String(kaizenId)) {
         comments.push({
-          id: data[i][0] || '',
-          comment: data[i][2] || '',
-          userId: data[i][3] || '',
-          userName: data[i][4] || 'Anonymous',
+          id: String(data[i][0] || ''),
+          comment: String(data[i][2] || ''),
+          userId: normalizeEmpId_(data[i][3]) || String(data[i][3] || ''),
+          userName: String(data[i][4] || 'Anonymous'),
           timestamp: data[i][5] ? new Date(data[i][5]) : null
         });
       }
@@ -2043,8 +2089,10 @@ function deleteComment(payload) {
     let rowToDelete = -1;
 
     for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === commentId) {
-        if (!userId || String(data[i][3]) !== String(userId)) {
+      if (String(data[i][0]) === String(commentId)) {
+        const rowOwner = normalizeEmpId_(data[i][3]) || String(data[i][3] || '').trim();
+        const reqUser = normalizeEmpId_(userId) || String(userId || '').trim();
+        if (!reqUser || rowOwner !== reqUser) {
           throw new Error('ไม่มีสิทธิ์ลบความคิดเห็นนี้');
         }
         rowToDelete = i + 1;
@@ -2124,16 +2172,7 @@ function getReviewQueue(reviewerId, options) {
     const reviewerIdStr = String(reviewerId || '').trim();
     if (!reviewerIdStr) throw new Error('ไม่พบสิทธิ์ผู้ตรวจสอบ');
 
-    const managerResult = getManagers();
-    let reviewer = null;
-    
-    if (managerResult.success) {
-      reviewer = managerResult.managers.find(m => 
-        String(m.id || '').trim() === reviewerIdStr || 
-        String(m.email || '').trim() === reviewerIdStr
-      );
-    }
-    
+    const reviewer = isAuthorizedManager_(reviewerId);
     if (!reviewer) {
       throw new Error('ไม่พบสิทธิ์ผู้ตรวจสอบ กรุณาตรวจสอบข้อมูลในชีต Managers');
     }
@@ -2144,6 +2183,7 @@ function getReviewQueue(reviewerId, options) {
 
     options = options || {};
     const keyword = String(options.keyword || '').trim().toLowerCase();
+    const normKeyword = normalizeEmpId_(keyword).toLowerCase();
 
     let scope = String(options.scope || '').trim().toLowerCase();
     if (scope !== 'mine' && scope !== 'all') {
@@ -2155,6 +2195,7 @@ function getReviewQueue(reviewerId, options) {
     if (keyword) {
       records = records.filter(function (r) {
         return (r.empId || '').toLowerCase().indexOf(keyword) > -1 ||
+          (normKeyword && (r.empId || '').toLowerCase().indexOf(normKeyword) > -1) ||
           (r.name || '').toLowerCase().indexOf(keyword) > -1 ||
           (r.id || '').toLowerCase().indexOf(keyword) > -1 ||
           (r.title || '').toLowerCase().indexOf(keyword) > -1;
@@ -2190,10 +2231,12 @@ function addKaizenRecord(payload) {
 function resubmitKaizenRecord(payload) {
   try {
     assertConfig_();
+    payload = payload || {};
     let rowIndex = Number(payload.rowIndex);
     const kaizenId = payload.id || payload.kaizenId;
 
     if (!payload.title) throw new Error('กรุณากรอกหัวข้อ Kaizen');
+    if (String(payload.title).length > 200) throw new Error('หัวข้อ Kaizen ยาวเกิน 200 ตัวอักษร');
     if (!payload.isDraft && !payload.kaizenType) throw new Error('กรุณาเลือกประเภท Kaizen');
 
     const categories = payload.categories || {};
@@ -2201,15 +2244,22 @@ function resubmitKaizenRecord(payload) {
       if (!String(payload.detail || '').trim()) throw new Error('กรุณากรอกผลลัพธ์ (ทำแล้วดีขึ้นอย่างไร)');
       if (!Object.keys(categories).some(function (k) { return categories[k]; })) throw new Error('กรุณาเลือกหมวดหมู่อย่างน้อย 1 หมวดหมู่');
     }
+    validateUploadSizes_(payload);
     const categoriesJson = JSON.stringify(categories);
 
     let sh, idCell, fileUrls = [], beforeImageUrl = '', afterImageUrl = '', fileErrors = [];
     let wasDraft = false;
+    let rowValsSnapshot = null;
 
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
       sh = getSheet_(CONFIG.DATA_SHEET);
+      const maxCols = sh.getMaxColumns();
+      if (maxCols < 35) {
+        sh.insertColumnsAfter(maxCols, 35 - maxCols);
+      }
+
       if (kaizenId) {
         const resolved = findRowByKaizenId_(sh, kaizenId, rowIndex);
         if (resolved > 1) rowIndex = resolved;
@@ -2220,7 +2270,9 @@ function resubmitKaizenRecord(payload) {
       }
 
       const ownerEmpId = normalizeEmpId_(sh.getRange(rowIndex, 3).getValue());
-      if (payload.empId && ownerEmpId !== normalizeEmpId_(payload.empId)) {
+      const reqEmpId = normalizeEmpId_(payload.empId);
+      const isMgr = payload.reviewerId ? !!isAuthorizedManager_(payload.reviewerId) : false;
+      if (!isMgr && (!reqEmpId || ownerEmpId !== reqEmpId)) {
         throw new Error('ไม่มีสิทธิ์แก้ไขรายการนี้');
       }
 
@@ -2278,8 +2330,12 @@ function resubmitKaizenRecord(payload) {
 
       sh.getRange(rowIndex, 32).setValue(JSON.stringify(fileUrls));
 
-      beforeImageUrl = sh.getRange(rowIndex, 28).getValue() || '';
-      if (payload.beforeImageBase64 && payload.beforeImageFileName) {
+      beforeImageUrl = String(sh.getRange(rowIndex, 28).getValue() || '').trim();
+      if (payload.removeBeforeImage && !(payload.beforeImageBase64 && payload.beforeImageFileName)) {
+        if (beforeImageUrl) trashDriveFileByUrl_(beforeImageUrl);
+        beforeImageUrl = '';
+        sh.getRange(rowIndex, 28).setValue('');
+      } else if (payload.beforeImageBase64 && payload.beforeImageFileName) {
         try {
           const oldBeforeUrl = beforeImageUrl;
           beforeImageUrl = saveFileToDrive_(payload.beforeImageBase64, payload.beforeImageFileName, payload.beforeImageMimeType, idCell + '_before');
@@ -2288,8 +2344,12 @@ function resubmitKaizenRecord(payload) {
         } catch (imgErr) { fileErrors.push({ name: 'รูปภาพ Before/After', error: imgErr.message }); }
       }
 
-      afterImageUrl = sh.getRange(rowIndex, 29).getValue() || '';
-      if (payload.afterImageBase64 && payload.afterImageFileName) {
+      afterImageUrl = String(sh.getRange(rowIndex, 29).getValue() || '').trim();
+      if (payload.removeAfterImage && !(payload.afterImageBase64 && payload.afterImageFileName)) {
+        if (afterImageUrl) trashDriveFileByUrl_(afterImageUrl);
+        afterImageUrl = '';
+        sh.getRange(rowIndex, 29).setValue('');
+      } else if (payload.afterImageBase64 && payload.afterImageFileName) {
         try {
           const oldAfterUrl = afterImageUrl;
           afterImageUrl = saveFileToDrive_(payload.afterImageBase64, payload.afterImageFileName, payload.afterImageMimeType, idCell + '_after');
@@ -2298,24 +2358,28 @@ function resubmitKaizenRecord(payload) {
         } catch (imgErr) { fileErrors.push({ name: 'รูปภาพ Before/After', error: imgErr.message }); }
       }
 
+      rowValsSnapshot = sh.getRange(rowIndex, 1, 1, 35).getValues()[0];
+
       const newData = {
         id: idCell, title: payload.title, detail: payload.detail || '',
         categories: categories, beforeProblem: payload.beforeProblem, afterSolution: payload.afterSolution,
         files: fileUrls, kaizenType: payload.kaizenType
       };
-      saveVersionHistory_(idCell, rowIndex, 'RESUBMIT', oldData, newData, payload.empId, payload.name);
+      saveVersionHistory_(idCell, rowIndex, (payload.isDraft ? 'DRAFT_SAVE' : 'RESUBMIT'), oldData, newData, ownerEmpId, rowValsSnapshot[3] || payload.name);
 
       clearKaizenCache_();
     } finally {
       lock.releaseLock();
     }
 
+    if (payload.isDraft) return { success: true, message: 'บันทึกฉบับร่างเรียบร้อยแล้ว', fileUrls: fileUrls, fileErrors: fileErrors };
+
     const recordForPdf = {
       id: idCell,
-      dateDisplay: toBEDateString_(sh.getRange(rowIndex, 2).getValue()),
-      empId: normalizeEmpId_(payload.empId),
-      name: sh.getRange(rowIndex, 4).getValue() || '',
-      department: normalizeDept_(sh.getRange(rowIndex, 5).getValue() || ''),
+      dateDisplay: toBEDateString_(rowValsSnapshot[1]),
+      empId: normalizeEmpId_(rowValsSnapshot[2]),
+      name: rowValsSnapshot[3] || '',
+      department: normalizeDept_(rowValsSnapshot[4] || ''),
       title: payload.title || '',
       detail: payload.detail || '',
       result: '',
@@ -2332,7 +2396,6 @@ function resubmitKaizenRecord(payload) {
       kaizenType: payload.kaizenType || ''
     };
 
-    if (payload.isDraft) return { success: true, message: 'บันทึกฉบับร่างเรียบร้อยแล้ว', fileUrls: fileUrls, fileErrors: fileErrors };
     let formPdfUrl = '';
     try {
       formPdfUrl = generateAndSaveKaizenPdf_(recordForPdf);
@@ -2376,15 +2439,7 @@ function reviewKaizenRecord(payload) {
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
-      const managerResult = getManagers();
-      let reviewerFound = null;
-      
-      if (managerResult.success) {
-        reviewerFound = managerResult.managers.find(m => 
-          String(m.id || '').trim() === String(payload.reviewerId || '').trim()
-        );
-      }
-      
+      const reviewerFound = isAuthorizedManager_(payload.reviewerId);
       if (!reviewerFound) {
         throw new Error('ไม่พบสิทธิ์ผู้ตรวจสอบ กรุณาตรวจสอบข้อมูลในชีต Managers');
       }
@@ -2406,6 +2461,7 @@ function reviewKaizenRecord(payload) {
 
       rowVals = sh.getRange(rowIndex, 1, 1, 35).getValues()[0];
       currentStatus = String(rowVals[14] || '').trim();
+      if (!currentStatus || currentStatus === 'รอตรวจ') currentStatus = CONFIG.STATUS_PENDING_HEAD;
       if (normalizeEmpId_(rowVals[2]) === normalizeEmpId_(reviewer.id)) {
         throw new Error('ไม่สามารถตรวจ/อนุมัติ Kaizen ของตัวเองได้ กรุณาให้ผู้ตรวจท่านอื่นดำเนินการ');
       }
@@ -2566,10 +2622,18 @@ function addKaizenRecordByManager(payload) {
     if (!payload.kaizenType) {
       throw new Error('กรุณาเลือกประเภท Kaizen');
     }
+    if (String(payload.title).length > 200) {
+      throw new Error('หัวข้อ Kaizen ยาวเกิน 200 ตัวอักษร');
+    }
+    if (!String(payload.detail || '').trim()) {
+      throw new Error('กรุณากรอกผลลัพธ์ (ทำแล้วดีขึ้นอย่างไร)');
+    }
+    if (!payload.categories || Object.keys(payload.categories).filter(function (k) { return payload.categories[k]; }).length === 0) {
+      throw new Error('กรุณาเลือกหมวดหมู่อย่างน้อย 1 หมวดหมู่');
+    }
+    validateUploadSizes_(payload);
 
-    const managerResult = getManagers();
-    const managers = managerResult.success ? managerResult.managers : [];
-    const reviewer = managers.find(m => String(m.id || '').trim() === String(payload.reviewerId || '').trim());
+    const reviewer = isAuthorizedManager_(payload.reviewerId);
     if (!reviewer) throw new Error('ไม่พบสิทธิ์ผู้บันทึกแทนพนักงาน');
 
     const isDirector = (reviewer.approverType || []).indexOf('ผู้จัดการ') > -1;
@@ -2612,6 +2676,10 @@ function addKaizenRecordByManager(payload) {
 
       if (payload.files && payload.files.length > 0) {
         const fileResults = saveMultipleFilesToDrive_(payload.files, newId);
+        const failedFiles = fileResults.filter(f => f.error);
+        if (failedFiles.length > 0) {
+          fileErrors = failedFiles.map(f => ({ name: f.name, error: f.error }));
+        }
         fileUrls = fileResults.filter(f => f.url).map(f => f.url);
       }
 
@@ -2627,9 +2695,9 @@ function addKaizenRecordByManager(payload) {
         } catch (imgErr) { fileErrors.push({ name: 'รูปภาพ Before/After', error: imgErr.message }); }
       }
 
-      const lastCol = sh.getLastColumn();
-      if (lastCol < 35) {
-        sh.insertColumns(lastCol + 1, 35 - lastCol);
+      const maxCols = sh.getMaxColumns();
+      if (maxCols < 35) {
+        sh.insertColumnsAfter(maxCols, 35 - maxCols);
       }
 
       const rowData = [
@@ -2704,7 +2772,8 @@ function addKaizenRecordByManager(payload) {
       id: newId,
       message: 'บันทึก Kaizen แทน ' + targetEmp.name + ' เรียบร้อยแล้ว รหัส ' + newId,
       formPdfUrl: formPdfUrl || null,
-      fileUrls: fileUrls
+      fileUrls: fileUrls,
+      fileErrors: fileErrors
     };
   } catch (err) {
     return { success: false, message: err.message };
@@ -2738,7 +2807,13 @@ function getProgressMap_(beYear) {
     if (!empId || isNaN(year) || year !== Number(beYear)) return;
     if (!map[empId]) map[empId] = { monthly: {}, total: 0 };
     map[empId].monthly[month] = count;
-    map[empId].total += count;
+  });
+  Object.keys(map).forEach(function (empId) {
+    let sum = 0;
+    Object.keys(map[empId].monthly).forEach(function (m) {
+      sum += Number(map[empId].monthly[m]) || 0;
+    });
+    map[empId].total = sum;
   });
   return map;
 }
@@ -2749,11 +2824,7 @@ function getEmployeesForManager(reviewerId, beYear) {
     const idStr = String(reviewerId || '').trim();
     if (!idStr) throw new Error('กรุณาระบุรหัสผู้ใช้งาน');
 
-    let reviewer = null;
-    const managerResult = getManagers();
-    const managers = managerResult.success ? managerResult.managers : [];
-    reviewer = managers.find(m => String(m.id || '').trim() === idStr);
-    
+    const reviewer = isAuthorizedManager_(idStr);
     if (!reviewer) {
       throw new Error('ไม่พบสิทธิ์ผู้ตรวจสอบ');
     }
@@ -2771,6 +2842,14 @@ function getEmployeesForManager(reviewerId, beYear) {
 
     const yearsSet = {};
     allRecords.forEach(r => { if (r.beYear) yearsSet[r.beYear] = true; });
+    Object.keys(getArchivedYears_()).forEach(y => { if (y) yearsSet[Number(y)] = true; });
+    try {
+      const psh = getOrCreateProgressSheet_();
+      const pLast = psh.getLastRow();
+      if (pLast >= 2) {
+        psh.getRange(2, 3, pLast - 1, 1).getValues().forEach(r => { if (r[0]) yearsSet[Number(r[0])] = true; });
+      }
+    } catch (e) {}
     yearsSet[nowBEYear] = true;
     const availableYears = Object.keys(yearsSet).map(Number).sort((a, b) => b - a);
 
@@ -2782,6 +2861,7 @@ function getEmployeesForManager(reviewerId, beYear) {
     const rejectedByEmp = {};
     allRecords.forEach(function (r) {
       if (r.beYear !== targetYear) return;
+      if (r.status === CONFIG.STATUS_DRAFT) return; // ฉบับร่างยังไม่ถือว่าส่ง
       submittedByEmp[r.empId] = (submittedByEmp[r.empId] || 0) + 1;
       if (r.status === CONFIG.STATUS_APPROVED) {
         countByEmp[r.empId] = (countByEmp[r.empId] || 0) + 1;
@@ -2857,11 +2937,7 @@ function getMonthlyProgressForManager(reviewerId, beYear) {
     const idStr = String(reviewerId || '').trim();
     if (!idStr) throw new Error('กรุณาระบุรหัสผู้ใช้งาน');
 
-    let reviewer = null;
-    const managerResult = getManagers();
-    const managers = managerResult.success ? managerResult.managers : [];
-    reviewer = managers.find(m => String(m.id || '').trim() === idStr);
-    
+    const reviewer = isAuthorizedManager_(idStr);
     if (!reviewer) {
       throw new Error('ไม่พบสิทธิ์ผู้ตรวจสอบ');
     }
@@ -2883,6 +2959,7 @@ function getMonthlyProgressForManager(reviewerId, beYear) {
 
     const yearsSet = {};
     yearsSet[nowBEYear] = true;
+    Object.keys(getArchivedYears_()).forEach(y => { if (y) yearsSet[Number(y)] = true; });
     try { getKaizenRecords().forEach(r => { if (r.beYear) yearsSet[r.beYear] = true; }); } catch (e) {}
     try {
       const sh = getOrCreateProgressSheet_();
@@ -2991,9 +3068,7 @@ function saveMonthlyProgressCount(payload) {
     if (isNaN(count) || count < 0) count = 0;
     count = Math.round(count);
 
-    const managerResult = getManagers();
-    const managers = managerResult.success ? managerResult.managers : [];
-    const reviewer = managers.find(m => String(m.id || '').trim() === reviewerId);
+    const reviewer = isAuthorizedManager_(reviewerId);
     if (!reviewer) throw new Error('ไม่พบสิทธิ์ผู้บันทึก');
 
     const allEmployees = getEmployees();
@@ -3050,6 +3125,14 @@ function getDashboardData(beYear, department) {
 
     const yearsSet = {};
     allRecords.forEach(r => { if (r.beYear) yearsSet[r.beYear] = true; });
+    Object.keys(getArchivedYears_()).forEach(y => { if (y) yearsSet[Number(y)] = true; });
+    try {
+      const psh = getOrCreateProgressSheet_();
+      const pLast = psh.getLastRow();
+      if (pLast >= 2) {
+        psh.getRange(2, 3, pLast - 1, 1).getValues().forEach(r => { if (r[0]) yearsSet[Number(r[0])] = true; });
+      }
+    } catch (e) {}
     const nowBEYear = getNowBEYear_();
     yearsSet[nowBEYear] = true;
     const availableYears = Object.keys(yearsSet).map(Number).sort((a, b) => b - a);
@@ -3094,7 +3177,7 @@ function getDashboardData(beYear, department) {
       // นับประเภท Kaizen
       if (r.kaizenType) {
         const kType = String(r.kaizenType).toLowerCase().trim();
-        if (typeCounts[kType] !== undefined) {
+        if (Object.prototype.hasOwnProperty.call(typeCounts, kType)) {
           typeCounts[kType]++;
         } else {
           typeCounts.other++;
@@ -3233,7 +3316,8 @@ function advancedSearch(payload) {
     }
 
     if (payload.department) {
-      filtered = filtered.filter(r => r.department === payload.department);
+      const targetDept = normalizeDept_(payload.department);
+      filtered = filtered.filter(r => normalizeDept_(r.department) === targetDept);
     }
 
     if (payload.category) {
@@ -3323,13 +3407,11 @@ function setupDatabase() {
     try { ensureArchiveSheet_(); } catch (e) {}
 
     const dataSheet = ss.getSheetByName(CONFIG.DATA_SHEET);
-    const lastCol = dataSheet.getLastColumn();
+    const maxCols = dataSheet.getMaxColumns();
     const targetCols = 35;
     
-    if (lastCol < targetCols) {
-      dataSheet.insertColumns(lastCol + 1, targetCols - lastCol);
-    } else if (lastCol > targetCols) {
-      // ไม่ลบคอลัมน์ส่วนเกิน เพื่อป้องกันข้อมูลสูญหาย
+    if (maxCols < targetCols) {
+      dataSheet.insertColumnsAfter(maxCols, targetCols - maxCols);
     }
 
     const headers = [
@@ -3380,10 +3462,10 @@ function autoRepairAllSheets() {
     try {
       const dataSheet = ss.getSheetByName(CONFIG.DATA_SHEET);
       if (dataSheet) {
-        const lastCol = dataSheet.getLastColumn();
+        const maxCols = dataSheet.getMaxColumns();
         const targetCols = 35;
-        if (lastCol < targetCols) {
-          dataSheet.insertColumns(lastCol + 1, targetCols - lastCol);
+        if (maxCols < targetCols) {
+          dataSheet.insertColumnsAfter(maxCols, targetCols - maxCols);
         }
 
         const newHeaders = [
@@ -3500,6 +3582,7 @@ function repairDataColumnAlignment() {
       CONFIG.STATUS_PENDING_DIRECTOR,
       CONFIG.STATUS_APPROVED,
       CONFIG.STATUS_REJECTED,
+      CONFIG.STATUS_DRAFT,
       'รอตรวจ'
     ];
     const isValidStatus = v => validStatuses.indexOf(String(v || '').trim()) > -1;
@@ -3664,7 +3747,13 @@ function isAuthorizedManager_(reviewerId) {
   if (!idStr) return null;
   const managerResult = getManagers();
   if (!managerResult.success) return null;
-  return managerResult.managers.find(m => String(m.id || '').trim() === idStr) || null;
+  const normId = normalizeEmpId_(idStr);
+  const lowerId = idStr.toLowerCase();
+  return managerResult.managers.find(m =>
+    normalizeEmpId_(m.id) === normId ||
+    String(m.id || '').trim() === idStr ||
+    String(m.email || '').trim().toLowerCase() === lowerId
+  ) || null;
 }
 
 function getHrEmployeeSheet_() {
@@ -3932,7 +4021,7 @@ function sendPendingReminders() {
   recs.filter(function (r) { return r.status === CONFIG.STATUS_DRAFT && isOld(r); })
     .forEach(function (r) { (byEmp[r.empId] = byEmp[r.empId] || []).push(r); });
   Object.keys(byEmp).forEach(function (id) {
-    sendDigest_('reminder_draft', [getEmployeeEmailById_(id)], '[เตือน] คุณมี Kaizen ฉบับร่างที่ยังไม่ได้ส่ง ' + byEmp[id].length + ' รายการ', 'กรุณาเข้าระบบเพื่อตรวจสอบและกดส่งฉบับร่างเหล่านี้', byEmp[id]);
+    sendDigest_('reminder_draft', [getEmployeeEmailWithFallback_(id)], '[เตือน] คุณมี Kaizen ฉบับร่างที่ยังไม่ได้ส่ง ' + byEmp[id].length + ' รายการ', 'กรุณาเข้าระบบเพื่อตรวจสอบและกดส่งฉบับร่างเหล่านี้', byEmp[id]);
   });
 }
 
