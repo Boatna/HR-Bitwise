@@ -67,9 +67,9 @@
         <form id="employeeLoginForm">
           <div class="mb-3 text-start">
             <label class="form-label fw-bold" for="employeeIdInput">รหัสพนักงาน</label>
-            <input type="text" class="form-control form-control-magic" id="employeeIdInput" placeholder="กรุณาใส่รหัสพนักงานของตัวเอง" required>
+            <input type="text" class="form-control form-control-magic" id="employeeIdInput" autocomplete="off" placeholder="กรุณาใส่รหัสพนักงานของตัวเอง" required>
           </div>
-          <button type="submit" class="btn btn-magic-gold w-100 py-2"><i class="fa-solid fa-book-sparkles"></i> เปิดสมุดแสตมป์ของฉัน</button>
+          <button type="submit" class="btn btn-magic-gold w-100 py-2"><i class="fa-solid fa-book-open"></i> เปิดสมุดแสตมป์ของฉัน</button>
         </form>
 
         <div id="managerAlertBox"></div>
@@ -80,7 +80,7 @@
           </div>
           <div class="mb-3 text-start">
             <label class="form-label fw-bold" for="managerPinInput">PIN</label>
-            <input type="password" class="form-control form-control-magic" id="managerPinInput" placeholder="รหัส PIN 6 หลัก" required>
+            <input type="password" class="form-control form-control-magic" id="managerPinInput" inputmode="numeric" autocomplete="current-password" placeholder="รหัส PIN 6 หลัก" required>
           </div>
           <button type="submit" class="btn btn-purple w-100 py-2"><i class="fa-solid fa-shield-halved"></i> เข้าสู่ระบบผู้ดูแล</button>
         </form>

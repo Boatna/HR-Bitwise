@@ -3,15 +3,24 @@ let rewardsManageCache = [];
 let grantEmployeePreviewData = null;
 
 const REWARD_IMAGE_FOLDER = 'images/rewards/';
+const PLACEHOLDER_IMG = REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
+
 function resolveRewardImage(value) {
-  if (!value) return REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
+  if (!value) return PLACEHOLDER_IMG;
   let v = String(value).trim();
   if (/^https?:\/\//i.test(v)) return v;
   v = v.replace(/\\/g, '/');
   const parts = v.split('/').filter(Boolean);
   const filename = parts[parts.length - 1] || '';
-  if (!filename) return REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
+  if (!filename) return PLACEHOLDER_IMG;
   return REWARD_IMAGE_FOLDER + filename;
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -20,26 +29,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('welcomeName').textContent = `${hrSession.name} (${hrSession.approverType})`;
 
-  // Tabs
+  // ผูก event ก่อนโหลดข้อมูล เพื่อให้ปุ่มทำงานแม้โหลดข้อมูลบางส่วนพลาด
   document.querySelectorAll('#hrTabs .nav-link').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
-
-  showLoading('กำลังเปิดห้องควบคุมเวทมนตร์...');
-  try {
-    await Promise.all([loadHrDashboard(), loadRewardsManage(), loadRedemptions()]);
-  } catch (err) {
-    alert(err.message);
-  } finally {
-    hideLoading();
-  }
-
   document.getElementById('grantStampForm').addEventListener('submit', submitGrantStamp);
   document.getElementById('searchBtn').addEventListener('click', doSearch);
   document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
   document.getElementById('saveRewardBtn').addEventListener('click', saveReward);
-
   document.getElementById('rewardImageField').addEventListener('input', updateRewardImagePreview);
+  document.getElementById('grantAmount').addEventListener('input', renderGrantPreview);
 
   let debounce;
   document.getElementById('grantEmployeeId').addEventListener('input', (e) => {
@@ -52,16 +51,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     debounce = setTimeout(async () => {
       try {
         const emp = await API.getEmployee(val);
+        // กันผลลัพธ์เก่าทับผลลัพธ์ใหม่ (ผู้ใช้พิมพ์ต่อระหว่างรอ)
+        if (document.getElementById('grantEmployeeId').value.trim() !== val) return;
         grantEmployeePreviewData = emp;
         renderGrantPreview();
       } catch (err) {
+        if (document.getElementById('grantEmployeeId').value.trim() !== val) return;
         grantEmployeePreviewData = null;
         preview.innerHTML = `<span class="text-danger"><i class="fa-solid fa-circle-xmark"></i> ไม่พบพนักงาน</span>`;
       }
     }, 450);
   });
-
-  document.getElementById('grantAmount').addEventListener('input', renderGrantPreview);
 
   const field = document.getElementById('sparkleField');
   for (let i = 0; i < 20; i++) {
@@ -71,6 +71,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     s.style.top = Math.random() * 100 + '%';
     s.style.animationDelay = (Math.random() * 3) + 's';
     field.appendChild(s);
+  }
+
+  showLoading('กำลังเปิดห้องควบคุมเวทมนตร์...');
+  try {
+    await Promise.all([loadHrDashboard(), loadRewardsManage(), loadRedemptions()]);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    hideLoading();
   }
 });
 
@@ -97,13 +106,17 @@ function renderGrantPreview() {
   }
 }
 
-function switchTab(tab) {
+async function switchTab(tab) {
   document.querySelectorAll('#hrTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('d-none'));
   document.getElementById('tab-' + tab).classList.remove('d-none');
-  if (tab === 'analytics') loadHrDashboard();
-  if (tab === 'redemptions') loadRedemptions();
-  if (tab === 'rewards') loadRewardsManage();
+  try {
+    if (tab === 'analytics') await loadHrDashboard();
+    if (tab === 'redemptions') await loadRedemptions();
+    if (tab === 'rewards') await loadRewardsManage();
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
 async function submitGrantStamp(e) {
@@ -112,21 +125,26 @@ async function submitGrantStamp(e) {
     employeeId: document.getElementById('grantEmployeeId').value.trim(),
     activityName: document.getElementById('grantActivity').value.trim(),
     stampAmount: Number(document.getElementById('grantAmount').value),
-    remark: document.getElementById('grantRemark').value.trim(),
-    grantedById: hrSession.managerId,
-    grantedByName: hrSession.name
+    remark: document.getElementById('grantRemark').value.trim()
+    // ผู้ให้แสตมป์: เซิร์ฟเวอร์ดึงจาก token เอง
   };
+
+  if (!Number.isInteger(payload.stampAmount) || payload.stampAmount <= 0) {
+    showAlert('grantAlertBox', 'จำนวนแสตมป์ต้องเป็นจำนวนเต็มที่มากกว่า 0', 'danger');
+    return;
+  }
+
   const submitBtn = document.querySelector('#grantStampForm button[type="submit"]');
   if (submitBtn) submitBtn.disabled = true;
   showLoading('กำลังประทับตราเวทมนตร์...');
   try {
     await API.addStamp(payload);
     hideLoading();
-    showAlert('grantAlertBox', `มอบแสตมป์ให้พนักงาน ${payload.employeeId} สำเร็จ!`, 'success');
+    showAlert('grantAlertBox', `มอบแสตมป์ ${payload.stampAmount} ดวง ให้พนักงาน ${payload.employeeId} สำเร็จ!`, 'success');
     document.getElementById('grantStampForm').reset();
     document.getElementById('grantEmployeePreview').textContent = '';
     grantEmployeePreviewData = null;
-    loadHrDashboard();
+    loadHrDashboard().catch(err => console.error(err));
   } catch (err) {
     hideLoading();
     showAlert('grantAlertBox', err.message, 'danger');
@@ -153,7 +171,7 @@ async function doSearch() {
         <td>${escapeHtml(r.FullName)}</td>
         <td>${escapeHtml(r.Department)}</td>
         <td>${escapeHtml(r.Position)}</td>
-        <td><span class="fw-bold" style="color:var(--gold-light,var(--gold))">${r.TotalStamps}</span></td>
+        <td><span class="fw-bold" style="color:var(--primary-blue)">${Number(r.TotalStamps) || 0}</span></td>
       </tr>`).join('');
   } catch (err) {
     body.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
@@ -163,19 +181,21 @@ async function doSearch() {
 }
 
 async function loadRewardsManage() {
-  const rewards = await API.getRewards();
-  rewardsManageCache = rewards;
+  const rewards = await API.getRewardsAdmin(); // HR เท่านั้นที่เห็นรหัสของแลก
+  rewardsManageCache = rewards || [];
   const body = document.getElementById('rewardsManageBody');
-  if (!rewards || rewards.length === 0) {
+  if (rewardsManageCache.length === 0) {
     body.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">ยังไม่มีรางวัล</td></tr>`;
     return;
   }
-  body.innerHTML = rewards.map(r => `
+  body.innerHTML = rewardsManageCache.map(r => {
+    const rid = escapeHtml(r.RewardID);
+    return `
     <tr>
       <td>
-        <img src="${resolveRewardImage(r.RewardImage)}" alt="${escapeHtml(r.RewardName)}"
+        <img src="${escapeHtml(resolveRewardImage(r.RewardImage))}" alt="${escapeHtml(r.RewardName)}"
              style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--sky-1);padding:3px;"
-             onerror="this.src='${REWARD_IMAGE_FOLDER}reward-placeholder.svg'">
+             onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'">
       </td>
       <td>${escapeHtml(r.RewardName)}</td>
       <td>${r.RequiredStamps}</td>
@@ -183,10 +203,11 @@ async function loadRewardsManage() {
       <td>${r.RedemptionCode ? `<code>${escapeHtml(r.RedemptionCode)}</code>` : '<span class="text-muted-light">—</span>'}</td>
       <td><span class="badge ${r.Status === 'Active' ? 'badge-status-active' : 'badge-status-rejected'}">${r.Status === 'Active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</span></td>
       <td>
-        <button class="btn btn-sm btn-purple" onclick="openRewardEditor('${r.RewardID}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="btn btn-sm btn-outline-danger" onclick="toggleRewardStatus('${r.RewardID}')"><i class="fa-solid fa-power-off"></i></button>
+        <button class="btn btn-sm btn-purple" onclick="openRewardEditor('${rid}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn btn-sm btn-outline-danger" onclick="toggleRewardStatus('${rid}')"><i class="fa-solid fa-power-off"></i></button>
       </td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 }
 
 function openRewardEditor(rewardId) {
@@ -207,16 +228,16 @@ function openRewardEditor(rewardId) {
     }
   }
   updateRewardImagePreview();
-  new bootstrap.Modal(document.getElementById('rewardModal')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('rewardModal')).show();
 }
 
 function updateRewardImagePreview() {
   const val = document.getElementById('rewardImageField').value.trim();
   const preview = document.getElementById('rewardImagePreview');
   if (!val) { preview.style.display = 'none'; return; }
+  preview.onerror = () => { preview.style.display = 'none'; };
   preview.src = resolveRewardImage(val);
   preview.style.display = 'inline-block';
-  preview.onerror = () => { preview.style.display = 'none'; };
 }
 
 async function saveReward() {
@@ -231,12 +252,17 @@ async function saveReward() {
     rewardImage: document.getElementById('rewardImageField').value.trim(),
     status: document.getElementById('rewardStatusField').value
   };
+
+  if (!payload.rewardName) { alert('กรุณาระบุชื่อรางวัล'); return; }
+  if (!Number.isInteger(payload.requiredStamps) || payload.requiredStamps < 1) { alert('แสตมป์ที่ใช้แลกต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'); return; }
+  if (!Number.isInteger(payload.remainingQuantity) || payload.remainingQuantity < 0) { alert('จำนวนคงเหลือต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'); return; }
+
   const saveBtn = document.getElementById('saveRewardBtn');
   if (saveBtn) saveBtn.disabled = true;
   showLoading('กำลังบันทึกรางวัล...');
   try {
     if (rewardId) { await API.updateReward(payload); } else { await API.createReward(payload); }
-    bootstrap.Modal.getInstance(document.getElementById('rewardModal')).hide();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('rewardModal')).hide();
     await loadRewardsManage();
   } catch (err) {
     alert(err.message);
@@ -268,7 +294,9 @@ async function loadRedemptions() {
   }
   const statusClass = s => s === 'Approved' ? 'badge-status-active' : (s === 'Rejected' ? 'badge-status-rejected' : 'badge-status-pending');
   const statusLabel = s => s === 'Approved' ? 'อนุมัติแล้ว' : (s === 'Rejected' ? 'ถูกปฏิเสธ' : 'รอดำเนินการ');
-  body.innerHTML = list.map(r => `
+  body.innerHTML = list.map(r => {
+    const rid = escapeHtml(r.RedemptionID);
+    return `
     <tr>
       <td>${escapeHtml(r.EmployeeName)} <span class="text-muted small">(${escapeHtml(r.EmployeeID)})</span></td>
       <td>${escapeHtml(r.RewardName)}</td>
@@ -277,18 +305,24 @@ async function loadRedemptions() {
       <td><span class="badge ${statusClass(r.ApprovalStatus)}">${statusLabel(r.ApprovalStatus)}</span></td>
       <td>
         ${r.ApprovalStatus === 'Pending' ? `
-          <button class="btn btn-sm btn-magic-gold" onclick="decideRedemption('${r.RedemptionID}','Approved')"><i class="fa-solid fa-check"></i></button>
-          <button class="btn btn-sm btn-outline-danger" onclick="decideRedemption('${r.RedemptionID}','Rejected')"><i class="fa-solid fa-xmark"></i></button>
+          <button class="btn btn-sm btn-magic-gold" title="อนุมัติ" onclick="decideRedemption('${rid}','Approved')"><i class="fa-solid fa-check"></i></button>
+          <button class="btn btn-sm btn-outline-danger" title="ปฏิเสธ" onclick="decideRedemption('${rid}','Rejected')"><i class="fa-solid fa-xmark"></i></button>
         ` : '<span class="text-muted small">—</span>'}
       </td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 }
 
 async function decideRedemption(redemptionId, status) {
+  const msg = status === 'Rejected'
+    ? 'ต้องการปฏิเสธคำขอนี้ใช่หรือไม่? ระบบจะคืนแสตมป์ให้พนักงานและคืนสต็อกรางวัลอัตโนมัติ'
+    : 'ต้องการอนุมัติคำขอนี้ใช่หรือไม่? พนักงานจะเห็นรหัสของแลกทันที';
+  if (!confirm(msg)) return;
+
   showLoading('กำลังบันทึกผลการพิจารณา...');
   try {
-    await API.approveRedemption(redemptionId, hrSession.name, status);
-    await loadRedemptions();
+    await API.approveRedemption(redemptionId, status);
+    await Promise.all([loadRedemptions(), loadHrDashboard()]); // อัปเดตตัวเลข "รออนุมัติ" ด้วย
   } catch (err) {
     alert(err.message);
   } finally {
@@ -312,11 +346,4 @@ async function loadHrDashboard() {
   document.getElementById('monthlySummaryBody').innerHTML = (stats.monthlySummary || [])
     .map(m => `<tr><td>${escapeHtml(m.month)}</td><td>${m.stamps}</td><td>${m.activities}</td></tr>`).join('')
     || '<tr><td colspan="3" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr>';
-}
-
-function escapeHtml(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }

@@ -2,8 +2,10 @@ const Session = {
   KEY: 'msp_session',
   save(session) { sessionStorage.setItem(this.KEY, JSON.stringify(session)); },
   get() {
-    const raw = sessionStorage.getItem(this.KEY);
-    return raw ? JSON.parse(raw) : null;
+    try {
+      const raw = sessionStorage.getItem(this.KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
   },
   clear() { sessionStorage.removeItem(this.KEY); },
   requireEmployee() {
@@ -13,10 +15,16 @@ const Session = {
   },
   requireManager() {
     const s = this.get();
-    if (!s || s.role !== 'manager') { window.location.href = 'login.html'; return null; }
+    if (!s || s.role !== 'manager' || !s.token) { window.location.href = 'login.html'; return null; }
     return s;
   }
 };
+
+function _escAuth(str) {
+  return String(str === null || str === undefined ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
 
 function showLoading(msg) {
   let el = document.getElementById('loadingOverlay');
@@ -34,10 +42,12 @@ function hideLoading() {
   const el = document.getElementById('loadingOverlay');
   if (el) el.style.display = 'none';
 }
+
+// แทนที่เนื้อหาของกล่องแจ้งเตือน (ใช้กับกล่อง alert โดยเฉพาะ) — escape ข้อความเพื่อกัน XSS
 function showAlert(containerId, message, type = 'danger') {
   const box = document.getElementById(containerId);
   if (!box) { alert(message); return; }
-  box.innerHTML = `<div class="alert alert-${type} py-2 mb-3" role="alert">${message}</div>`;
+  box.innerHTML = `<div class="alert alert-${type} py-2 mb-3" role="alert">${_escAuth(message)}</div>`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -46,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const employeeForm = document.getElementById('employeeLoginForm');
   const managerForm = document.getElementById('managerLoginForm');
 
-  if (!roleEmployeeBtn) return; // not on login page
+  if (!roleEmployeeBtn) return; // ไม่ใช่หน้า login
 
   function setRole(role) {
     const isEmployee = role === 'employee';
@@ -93,18 +103,30 @@ document.addEventListener('DOMContentLoaded', () => {
         role: 'manager',
         managerId: manager.ManagerID,
         name: manager.FullName,
-        approverType: manager.ApproverType
+        approverType: manager.ApproverType,
+        token: manager.Token
       });
       window.location.href = 'hr.html';
     } catch (err) {
       hideLoading();
       if (submitBtn) submitBtn.disabled = false;
+      document.getElementById('managerPinInput').value = '';
       showAlert('managerAlertBox', err.message, 'danger');
     }
   });
 });
 
-function logout() {
+async function logout() {
+  const s = Session.get();
+  if (s && s.role === 'manager' && s.token) {
+    // ยกเลิก token ฝั่งเซิร์ฟเวอร์ (รอไม่เกิน 1.5 วินาที แล้วออกต่อ)
+    try {
+      await Promise.race([
+        API.logoutManager(),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]);
+    } catch (e) { /* ignore */ }
+  }
   Session.clear();
   window.location.href = 'login.html';
 }
