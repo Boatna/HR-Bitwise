@@ -1,5 +1,3 @@
-/* js/state.js — ตัวแปรสถานะส่วนกลาง (session, ฟอร์ม, ผลตรวจ, PIN) */
-
 let TOKEN = sessionStorage.getItem('fl_token') || '';
 let USER_NAME = sessionStorage.getItem('fl_user_name') || '';
 let USER_ID = sessionStorage.getItem('fl_user_id') || '';

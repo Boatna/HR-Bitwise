@@ -1,4 +1,3 @@
-/* js/submit.js — บันทึกผลการตรวจเช็คไปยัง Google Sheets */
 async function saveInspection() {
   const its = CUR.items;
   const m = CUR.forklift;
@@ -40,7 +39,6 @@ async function saveInspection() {
 
     if (!r.ok) {
       if (r.code === 'AUTH') {
-        // เซสชันหมดอายุระหว่างบันทึก: เก็บผลที่กรอกไว้ในเครื่อง แล้วส่งให้อัตโนมัติหลังเข้าสู่ระบบใหม่ (ไม่ให้ข้อมูลหาย)
         const qd = JSON.parse(JSON.stringify(data));
         qd.offlineTs = Date.now();
         saveOfflineQueue({ userId: uid, data: qd });
