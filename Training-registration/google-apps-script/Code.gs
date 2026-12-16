@@ -44,10 +44,10 @@ function formatPhoneNumber(phone) {
   return str;
 }
 
-function normalizeAddressNo(v) {
+function normalizeAddressNo(v, tz) {
   if (v === undefined || v === null) return '';
   if (v instanceof Date || Object.prototype.toString.call(v) === '[object Date]') {
-    return v.getDate() + '/' + (v.getMonth() + 1);
+    return Utilities.formatDate(v, tz || Session.getScriptTimeZone(), 'd/M');
   }
   let str = String(v).trim();
   if (str.startsWith("'")) {
@@ -116,7 +116,7 @@ const APPLICANT_FIELDS = [
   {
     header: 'ที่อยู่ เลขที่', key: 'addressNo',
     format: v => (v ? String(v).trim() : ''),
-    parse: v => normalizeAddressNo(v)
+    parse: (v, tz) => normalizeAddressNo(v, tz)
   },
   {
     header: 'หมู่', key: 'moo',
@@ -269,10 +269,10 @@ function setupSheets() {
 }
 
 // ตรวจว่ามีชีตครบและหัวตารางครบหรือยัง — เรียก setupSheets() เฉพาะเมื่อจำเป็น (เดิมรันทุกคำขอ ทำให้ช้า/หมดเวลา)
-function ensureSheets_() {
-  const ss = getSS_();
-  const sApp = ss.getSheetByName('Applicants');
-  if (!sApp || !ss.getSheetByName('CalendarEvents') || !ss.getSheetByName('Managers') ||
+function ensureSheets_(ss) {
+  const spreadsheet = ss || getSS_();
+  const sApp = spreadsheet.getSheetByName('Applicants');
+  if (!sApp || !spreadsheet.getSheetByName('CalendarEvents') || !spreadsheet.getSheetByName('Managers') ||
       sApp.getLastColumn() < APPLICANT_FIELDS.length) {
     setupSheets();
   }
@@ -299,14 +299,14 @@ function repairExistingPlainTextColumns() {
           const v = row[0];
           if (v instanceof Date) {
             if (key === 'submittedAt') return [normalizeMaybeDateTime_(v, tz)];
-            if (key === 'addressNo') return [normalizeAddressNo(v)];
+            if (key === 'addressNo') return [normalizeAddressNo(v, tz)];
             return [normalizeMaybeDate_(v, tz)];
           }
           if (key === 'phone' || key === 'workplacePhone') {
             return [formatPhoneNumber(v)];
           }
           if (key === 'addressNo') {
-            return [normalizeAddressNo(v)];
+            return [normalizeAddressNo(v, tz)];
           }
           if (v !== undefined && v !== null) {
             return [String(v)];
@@ -384,7 +384,7 @@ function parseApplicantRow(row, tz) {
         obj[f.key] = rawJsonObj.addressNo;
         return;
       }
-      obj[f.key] = normalizeAddressNo(parsedVal);
+      obj[f.key] = normalizeAddressNo(parsedVal, tz);
       return;
     }
     if (f.key === 'phone' || f.key === 'workplacePhone') {
@@ -438,20 +438,40 @@ function base64ToBlob(base64Data, mimeType, fileName) {
   return Utilities.newBlob(bytes, mimeType || 'application/octet-stream', fileName || ('file_' + Date.now()));
 }
 
+function inferUploadMimeType_(mimeType, fileName) {
+  const mt = String(mimeType || '').toLowerCase().trim();
+  if (mt && mt !== 'application/octet-stream') return mt;
+  const name = String(fileName || '').toLowerCase().trim();
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.gif')) return 'image/gif';
+  if (name.endsWith('.webp')) return 'image/webp';
+  if (name.endsWith('.bmp')) return 'image/bmp';
+  return mt;
+}
+
+function sanitizeFileName_(name, fallback) {
+  let s = String(name || '').replace(/[\/\\:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+  if (s.length > 150) s = s.substring(0, 150).trim();
+  return s || fallback || ('file_' + Date.now());
+}
+
 function handleUploadFile(postData) {
   try {
     if (!postData.base64Data) {
       return createJsonResponse({ status: 'error', message: 'ไม่พบข้อมูลไฟล์ (base64Data)' });
     }
-    const mt = String(postData.mimeType || '').toLowerCase();
-    if (!(mt.indexOf('image/') === 0 || mt === 'application/pdf')) {
-      return createJsonResponse({ status: 'error', message: 'รองรับเฉพาะไฟล์รูปภาพหรือ PDF เท่านั้น' });
+    const mt = inferUploadMimeType_(postData.mimeType, postData.fileName);
+    if (mt === 'image/svg+xml' || !(mt.indexOf('image/') === 0 || mt === 'application/pdf')) {
+      return createJsonResponse({ status: 'error', message: 'รองรับเฉพาะไฟล์รูปภาพ (JPG/PNG/WEBP) หรือ PDF เท่านั้น' });
     }
     if (String(postData.base64Data).length > MAX_UPLOAD_BASE64_CHARS) {
       return createJsonResponse({ status: 'error', message: 'ไฟล์มีขนาดใหญ่เกินไป (สูงสุดประมาณ 15MB)' });
     }
     const folder = getUploadFolder(postData.subfolder);
-    const blob = base64ToBlob(postData.base64Data, postData.mimeType, postData.fileName);
+    const safeFileName = sanitizeFileName_(postData.fileName, 'upload_' + Date.now());
+    const blob = base64ToBlob(postData.base64Data, mt, safeFileName);
     const file = folder.createFile(blob);
     if (PUBLIC_LINK_SHARING) file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     const directUrl = 'https://drive.google.com/uc?export=view&id=' + file.getId();
@@ -472,7 +492,7 @@ function handleSavePdfToDrive(postData) {
       return createJsonResponse({ status: 'error', message: 'ไม่พบข้อมูล PDF (base64Data)' });
     }
     const folder = getUploadFolder(postData.subfolder || 'ใบสมัคร (PDF)');
-    const fileName = postData.fileName || ('ใบสมัคร_' + Date.now() + '.pdf');
+    const fileName = sanitizeFileName_(postData.fileName, 'ใบสมัคร_' + Date.now() + '.pdf');
     if (String(postData.base64Data).length > MAX_UPLOAD_BASE64_CHARS) {
       return createJsonResponse({ status: 'error', message: 'ไฟล์ PDF มีขนาดใหญ่เกินไป' });
     }
@@ -532,11 +552,11 @@ function handleVerifyManagerPin(postData) {
     const cache = CacheService.getScriptCache();
     const failCount = parseInt(cache.get(PIN_FAIL_CACHE_KEY) || '0', 10);
     if (failCount >= PIN_MAX_FAILS) {
-      return createJsonResponse({ status: 'error', message: 'มีการกรอกรหัส PIN ผิดหลายครั้ง ระบบล็อกชั่วคราว กรุณารอสักครู่แล้วลองใหม่' });
+      return createJsonResponse({ status: 'error', code: 'pin_locked', message: 'มีการกรอกรหัส PIN ผิดหลายครั้ง ระบบล็อกชั่วคราว กรุณารอสักครู่แล้วลองใหม่' });
     }
     const pin = String(postData.pin || '').trim();
     if (!/^[0-9]{6}$/.test(pin)) {
-      return createJsonResponse({ status: 'error', message: 'รูปแบบรหัส PIN ไม่ถูกต้อง' });
+      return createJsonResponse({ status: 'error', code: 'invalid_pin', message: 'รูปแบบรหัส PIN ไม่ถูกต้อง' });
     }
     const ss = getSS_();
     const sheet = ss.getSheetByName('Managers');
@@ -545,10 +565,11 @@ function handleVerifyManagerPin(postData) {
     }
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
-      const name = data[i][0];
-      const rowPin = String(data[i][1] || '').trim().padStart(6, '0');
+      const name = String(data[i][0] || '').trim();
+      const rawPinCell = String(data[i][1] || '').trim();
       const status = String(data[i][2] || '').trim();
-      if (!name) continue;
+      if (!name || !rawPinCell || !/^[0-9]{1,6}$/.test(rawPinCell)) continue;
+      const rowPin = rawPinCell.padStart(6, '0');
       if (rowPin === pin && status === 'ใช้งาน') {
         cache.remove(PIN_FAIL_CACHE_KEY);
         const token = createSession_(name);
@@ -556,7 +577,7 @@ function handleVerifyManagerPin(postData) {
       }
     }
     cache.put(PIN_FAIL_CACHE_KEY, String(failCount + 1), PIN_LOCK_SECONDS);
-    return createJsonResponse({ status: 'error', message: 'รหัส PIN ไม่ถูกต้องหรือไม่มีสิทธิ์เข้าใช้งาน' });
+    return createJsonResponse({ status: 'error', code: 'invalid_pin', message: 'รหัส PIN ไม่ถูกต้องหรือไม่มีสิทธิ์เข้าใช้งาน' });
   } catch (err) {
     return createJsonResponse({ status: 'error', message: 'ตรวจสอบรหัส PIN ไม่สำเร็จ: ' + err.toString() });
   }
@@ -565,60 +586,63 @@ function handleVerifyManagerPin(postData) {
 const AUTH_REQUIRED_GET_ACTIONS = ['getApplicants', 'getCalendarEvents', 'getFileBase64'];
 
 function doGet(e) {
-  const action = e && e.parameter && e.parameter.action ? e.parameter.action : 'ping';
-  const ss = getSS_();
+  try {
+    const action = e && e.parameter && e.parameter.action ? e.parameter.action : 'ping';
 
-  if (action === 'ping') {
-    return createJsonResponse({ status: 'success', message: 'HR Bitwise Google Sheet API พร้อมใช้งาน', timestamp: new Date().toISOString() });
-  }
-
-  if (AUTH_REQUIRED_GET_ACTIONS.indexOf(action) !== -1) {
-    const token = e && e.parameter ? e.parameter.token : '';
-    if (!isValidSession_(token)) {
-      return unauthorizedResponse_();
+    if (action === 'ping') {
+      getSS_();
+      return createJsonResponse({ status: 'success', message: 'HR Bitwise Google Sheet API พร้อมใช้งาน', timestamp: new Date().toISOString() });
     }
-  }
 
-  if (action === 'getApplicants') {
-    ensureSheets_();
-    const sheet = ss.getSheetByName('Applicants');
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return createJsonResponse({ status: 'success', data: [] });
-    const idColIdx = APPLICANT_FIELDS.findIndex(f => f.key === 'id');
-    const rows = data.slice(1).filter(r => r[idColIdx]); // ข้ามแถวว่าง
-    const tz = ss.getSpreadsheetTimeZone();
-    const applicantsData = rows.map(r => parseApplicantRow(r, tz));
-    return createJsonResponse({ status: 'success', data: applicantsData });
-  }
+    if (AUTH_REQUIRED_GET_ACTIONS.indexOf(action) !== -1) {
+      const token = e && e.parameter ? e.parameter.token : '';
+      if (!isValidSession_(token)) {
+        return unauthorizedResponse_();
+      }
+    }
 
-  if (action === 'getCalendarEvents') {
-    ensureSheets_();
-    const sheet = ss.getSheetByName('CalendarEvents');
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return createJsonResponse({ status: 'success', data: [] });
-    const rows = data.slice(1).filter(r => r[0]);
-    const tz = ss.getSpreadsheetTimeZone();
-    const events = rows.map(r => ({
-      id: r[0], date: normalizeMaybeDate_(r[1], tz), title: r[2], responsible: r[3], location: r[4], details: r[5]
-    }));
-    return createJsonResponse({ status: 'success', data: events });
-  }
+    if (action === 'getApplicants') {
+      const ss = getSS_();
+      ensureSheets_(ss);
+      const sheet = ss.getSheetByName('Applicants');
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return createJsonResponse({ status: 'success', data: [] });
+      const idColIdx = APPLICANT_FIELDS.findIndex(f => f.key === 'id');
+      const rows = data.slice(1).filter(r => r[idColIdx]); // ข้ามแถวว่าง
+      const tz = ss.getSpreadsheetTimeZone();
+      const applicantsData = rows.map(r => parseApplicantRow(r, tz));
+      return createJsonResponse({ status: 'success', data: applicantsData });
+    }
 
-  if (action === 'getFileBase64') {
-    const fileId = e && e.parameter ? e.parameter.fileId : '';
-    return handleGetFileBase64(fileId);
-  }
+    if (action === 'getCalendarEvents') {
+      const ss = getSS_();
+      ensureSheets_(ss);
+      const sheet = ss.getSheetByName('CalendarEvents');
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return createJsonResponse({ status: 'success', data: [] });
+      const rows = data.slice(1).filter(r => r[0]);
+      const tz = ss.getSpreadsheetTimeZone();
+      const events = rows.map(r => ({
+        id: r[0], date: normalizeMaybeDate_(r[1], tz), title: r[2], responsible: r[3], location: r[4], details: r[5]
+      }));
+      return createJsonResponse({ status: 'success', data: events });
+    }
 
-  return createJsonResponse({ status: 'unknown_action', message: 'ไม่รู้จัก action: ' + action });
+    if (action === 'getFileBase64') {
+      const fileId = e && e.parameter ? e.parameter.fileId : '';
+      return handleGetFileBase64(fileId);
+    }
+
+    return createJsonResponse({ status: 'unknown_action', message: 'ไม่รู้จัก action: ' + action });
+  } catch (error) {
+    return createJsonResponse({ status: 'error', message: error.toString() });
+  }
 }
 
 const LOCK_REQUIRED_ACTIONS = ['addApplicant', 'updateAttendance', 'addEvent'];
 const AUTH_REQUIRED_POST_ACTIONS = ['updateAttendance', 'addEvent'];
 
 function doPost(e) {
-  const ss = getSS_();
-  ensureSheets_();
-
   let action = '';
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -645,12 +669,14 @@ function doPost(e) {
 
     try {
       if (action === 'addApplicant') {
+        const ss = getSS_();
+        ensureSheets_(ss);
         const d = sanitizeApplicant_(postData.data || {});
         if (d.id && !/^BW-\d{6}-[A-Z0-9]{6,10}$/.test(String(d.id))) {
           return createJsonResponse({ status: 'error', message: 'รูปแบบรหัสผู้สมัครไม่ถูกต้อง' });
         }
-        if (!/^\d{13}$/.test(String(d.idCard || '').replace(/\D/g, '')) || !d.firstName || !d.lastName) {
-          return createJsonResponse({ status: 'error', message: 'ข้อมูลผู้สมัครไม่ครบถ้วน (ชื่อ/นามสกุล/เลขบัตรประชาชน)' });
+        if (d.idCard && !/^\d{13}$/.test(String(d.idCard).replace(/\D/g, ''))) {
+          return createJsonResponse({ status: 'error', message: 'รูปแบบเลขบัตรประชาชนไม่ถูกต้อง (ต้องเป็นตัวเลข 13 หลัก)' });
         }
         const sheet = ss.getSheetByName('Applicants');
         if (!d.id) {
@@ -676,14 +702,19 @@ function doPost(e) {
       }
 
       if (action === 'updateAttendance') {
-        const applicantId = postData.applicantId;
-        const attended = postData.attended;
+        const applicantId = String(postData.applicantId || '').trim();
+        if (!applicantId) {
+          return createJsonResponse({ status: 'error', message: 'ไม่พบรหัสผู้สมัคร (applicantId)' });
+        }
+        const ss = getSS_();
+        ensureSheets_(ss);
+        const attended = Boolean(postData.attended);
         const sheet = ss.getSheetByName('Applicants');
         const idColIdx = APPLICANT_FIELDS.findIndex(f => f.key === 'id');
         const attColIdx = APPLICANT_FIELDS.findIndex(f => f.key === 'attended');
         const data = sheet.getDataRange().getValues();
         for (let i = 1; i < data.length; i++) {
-          if (String(data[i][idColIdx]) === String(applicantId)) {
+          if (String(data[i][idColIdx]) === applicantId) {
             sheet.getRange(i + 1, attColIdx + 1).setValue(attended ? 'ได้เข้ามาเรียนแล้ว' : 'ยังไม่มา');
             return createJsonResponse({ status: 'success', message: 'อัปเดตสถานะสำเร็จ' });
           }
@@ -693,15 +724,30 @@ function doPost(e) {
 
       if (action === 'addEvent') {
         const evt = postData.event || {};
+        const title = String(evt.title || '').trim().substring(0, 300);
+        const dateStr = String(evt.date || '').trim();
+        if (!title) {
+          return createJsonResponse({ status: 'error', message: 'กรุณาระบุชื่อการดำเนินงาน/กิจกรรม' });
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          return createJsonResponse({ status: 'error', message: 'รูปแบบวันที่กิจกรรมไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)' });
+        }
+        const ss = getSS_();
+        ensureSheets_(ss);
         const sheet = ss.getSheetByName('CalendarEvents');
-        sheet.appendRow([
-          evt.id || 'evt-' + Date.now(),
-          evt.date || '',
-          evt.title || '',
-          evt.responsible || '',
-          evt.location || '',
-          evt.details || ''
-        ]);
+        const rowValues = [
+          String(evt.id || ('evt-' + Date.now())).trim().substring(0, 100),
+          dateStr,
+          title,
+          String(evt.responsible || '').trim().substring(0, 200),
+          String(evt.location || '').trim().substring(0, 200),
+          String(evt.details || '').trim().substring(0, 500)
+        ];
+        const lastRow = sheet.getLastRow();
+        ensureRows_(sheet, lastRow + 1);
+        const targetRange = sheet.getRange(lastRow + 1, 1, 1, rowValues.length);
+        targetRange.setNumberFormat('@');
+        targetRange.setValues([rowValues]);
         return createJsonResponse({ status: 'success', message: 'บันทึกกิจกรรมสำเร็จ' });
       }
 
@@ -756,17 +802,29 @@ function sanitizeFolderName_(name) {
 function sanitizeApplicant_(d) {
   const allowed = {};
   APPLICANT_FIELDS.forEach(f => { if (f.key !== '__raw') allowed[f.key] = true; });
-  ['submittedAtDate', 'hasPhoto', 'hasIdCardFile', 'hasEducationFile', 'hasTranscriptFile', 'hasWorkCertFile']
-    .forEach(k => { allowed[k] = true; });
+  [
+    'submittedAtDate', 'jobPosition', 'jobIndustry', 'jobCountry',
+    'hasPhoto', 'hasIdCardFile', 'hasEducationFile', 'hasTranscriptFile', 'hasWorkCertFile'
+  ].forEach(k => { allowed[k] = true; });
   const out = {};
   Object.keys(d || {}).forEach(k => {
     if (!allowed[k]) return;
     let v = d[k];
-    if (Array.isArray(v)) v = v.slice(0, 20).map(x => String(x).substring(0, 200));
-    else if (typeof v === 'string') v = v.substring(0, 500);
+    if (Array.isArray(v)) v = v.slice(0, 20).map(x => String(x).trim().substring(0, 200));
+    else if (typeof v === 'string') v = v.trim().substring(0, 500);
     else if (typeof v !== 'boolean' && typeof v !== 'number') v = '';
     out[k] = v;
   });
+  if (out.bodyCondition !== 'พิการ') {
+    out.disabilities = [];
+  }
+  if (out.jobAssist !== 'domestic') {
+    out.jobPosition = '';
+    out.jobIndustry = '';
+  }
+  if (out.jobAssist !== 'overseas') {
+    out.jobCountry = '';
+  }
   out.attended = false;
   return out;
 }

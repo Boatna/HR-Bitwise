@@ -8,6 +8,7 @@ const STORAGE_KEYS = {
 let applicants = [];
 let isSubmittingForm = false;
 let pendingSubmissionId = '';
+let pendingUploadCache = {};
  
 document.addEventListener('DOMContentLoaded', async () => {
   await initApplicantsData();
@@ -66,6 +67,7 @@ function setupFormDynamicControls() {
       if (bodyNormal.checked) {
         bodyDisability.checked = false;
         disabilityContainer.classList.add('hidden');
+        document.querySelectorAll('input[name="disabilities"]').forEach(cb => { cb.checked = false; });
       }
     });
  
@@ -158,22 +160,56 @@ function setupFormDynamicControls() {
     });
   }
  
+  const validateSelectedFile = (fid, file) => {
+    if (!file) return true;
+    if (file.size === 0) {
+      alert(`ไฟล์ "${file.name}" ไม่มีข้อมูล (0 bytes) กรุณาเลือกไฟล์ใหม่อีกครั้ง`);
+      return false;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert(`ไฟล์ "${file.name}" มีขนาดใหญ่เกิน 10 MB กรุณาลดขนาดไฟล์แล้วลองใหม่`);
+      return false;
+    }
+    const mt = (typeof inferFileMimeType === 'function') ? inferFileMimeType(file) : (file.type || '');
+    if (fid === 'filePhoto') {
+      if (!mt.startsWith('image/') || mt === 'image/svg+xml') {
+        alert(`ไฟล์ภาพถ่าย "${file.name}" ต้องเป็นไฟล์รูปภาพ (JPG/PNG/WEBP) เท่านั้น`);
+        return false;
+      }
+    } else if (mt === 'image/svg+xml' || !(mt.startsWith('image/') || mt === 'application/pdf')) {
+      alert(`ไฟล์ "${file.name}" ต้องเป็นไฟล์รูปภาพหรือ PDF เท่านั้น`);
+      return false;
+    }
+    return true;
+  };
+
   const photoInput = document.getElementById('filePhoto');
   const photoLabel = document.getElementById('filePhotoLabel');
   if (photoInput && photoLabel) {
     photoInput.addEventListener('change', () => {
       if (photoInput.files && photoInput.files[0]) {
         const file = photoInput.files[0];
+        if (!validateSelectedFile('filePhoto', file)) {
+          photoInput.value = '';
+          photoLabel.textContent = 'ยังไม่ได้เลือกไฟล์';
+          photoLabel.classList.remove('text-green-600', 'font-semibold');
+          return;
+        }
         const reader = new FileReader();
         reader.onload = (e) => {
           photoLabel.innerHTML = `
-            <div class="flex items-center justify-center gap-1.5 mt-1 text-emerald-600 font-semibold">
+            <div class="flex items-center justify-center gap-1.5 mt-1 text-emerald-700 font-semibold">
               <img src="${e.target.result}" class="w-8 h-10 rounded border border-emerald-400 object-cover shadow-sm">
-              <span>✓ ${escapeHtml(file.name.substring(0, 12))}...</span>
+              <span>✓ ${escapeHtml(file.name.substring(0, 14))}</span>
             </div>
           `;
+          photoInput.closest('.upload-dropzone')?.classList.add('has-file');
         };
         reader.readAsDataURL(file);
+      } else {
+        photoLabel.textContent = 'ยังไม่ได้เลือกไฟล์';
+        photoLabel.classList.remove('text-green-600', 'font-semibold');
+        photoInput.closest('.upload-dropzone')?.classList.remove('has-file');
       }
     });
   }
@@ -185,8 +221,20 @@ function setupFormDynamicControls() {
     if (input && label) {
       input.addEventListener('change', () => {
         if (input.files && input.files[0]) {
-          label.textContent = '✓ ' + input.files[0].name.substring(0, 18) + '...';
+          if (!validateSelectedFile(inputId, input.files[0])) {
+            input.value = '';
+            label.textContent = 'ยังไม่ได้เลือกไฟล์';
+            label.classList.remove('text-green-600', 'font-semibold');
+            input.closest('.upload-dropzone')?.classList.remove('has-file');
+            return;
+          }
+          label.textContent = '✓ ' + input.files[0].name.substring(0, 18);
           label.classList.add('text-green-600', 'font-semibold');
+          input.closest('.upload-dropzone')?.classList.add('has-file');
+        } else {
+          label.textContent = 'ยังไม่ได้เลือกไฟล์';
+          label.classList.remove('text-green-600', 'font-semibold');
+          input.closest('.upload-dropzone')?.classList.remove('has-file');
         }
       });
     }
@@ -254,9 +302,12 @@ function setupAddressDropdowns() {
  
   if (!distInput || !subdistInput) return;
  
+  let lastDistrictVal = distInput.value.trim();
+
   provSelect.addEventListener('change', () => {
     const prov = provSelect.value;
     distInput.value = '';
+    lastDistrictVal = '';
     subdistInput.value = '';
     zipInput.value = '';
     fillDistrictDatalist(prov);
@@ -266,7 +317,10 @@ function setupAddressDropdowns() {
   function handleDistrictInput() {
     const prov = provSelect.value;
     const distName = distInput.value.trim();
-    subdistInput.value = '';
+    if (distName !== lastDistrictVal) {
+      subdistInput.value = '';
+      lastDistrictVal = distName;
+    }
     fillSubdistrictDatalist(prov, distName);
  
     if (typeof THAI_DISTRICT_MAP !== 'undefined' && THAI_DISTRICT_MAP[prov]) {
@@ -284,34 +338,36 @@ function setupAddressDropdowns() {
 async function handleFormSubmit(e) {
   e.preventDefault();
   if (isSubmittingForm) return;
- 
+
   const idCardEl = document.getElementById('idCard');
   const idCardDigits = (idCardEl?.value || '').replace(/\D/g, '');
-  if (idCardDigits.length !== 13) {
-    alert('กรุณากรอกเลขประจำตัวประชาชนให้ครบ 13 หลัก');
-    idCardEl?.focus();
-    return;
+  const nationalityVal = (document.getElementById('nationality')?.value || '').trim();
+  if (idCardDigits.length > 0) {
+    if (idCardDigits.length !== 13) {
+      alert('กรุณากรอกเลขประจำตัวประชาชนให้ครบ 13 หลัก');
+      idCardEl?.focus();
+      return;
+    }
+    if ((nationalityVal === '' || nationalityVal === 'ไทย') && !isValidThaiNationalId(idCardDigits)) {
+      alert('เลขประจำตัวประชาชนไม่ถูกต้อง (ตรวจสอบหลักตรวจสอบไม่ผ่าน) กรุณาตรวจสอบตัวเลขอีกครั้ง');
+      idCardEl?.focus();
+      return;
+    }
   }
- 
+
   const phoneEl = document.getElementById('phone');
   const phoneDigits = (phoneEl?.value || '').replace(/\D/g, '');
-  if (phoneDigits.length < 9 || phoneDigits.length > 10) {
+  if (phoneDigits.length > 0 && (phoneDigits.length < 9 || phoneDigits.length > 10)) {
     alert('กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (9-10 หลัก)');
     phoneEl?.focus();
     return;
   }
 
   const zipEl = document.getElementById('address-zipcode');
-  if (!/^\d{5}$/.test((zipEl?.value || '').trim())) {
+  const zipVal = (zipEl?.value || '').trim();
+  if (zipVal !== '' && !/^\d{5}$/.test(zipVal)) {
     alert('กรุณากรอกรหัสไปรษณีย์ให้ถูกต้อง (5 หลัก)');
     zipEl?.focus();
-    return;
-  }
-
-  const nationalityVal = (document.getElementById('nationality')?.value || '').trim();
-  if ((nationalityVal === '' || nationalityVal === 'ไทย') && !isValidThaiNationalId(idCardDigits)) {
-    alert('เลขประจำตัวประชาชนไม่ถูกต้อง (ตรวจสอบหลักตรวจสอบไม่ผ่าน) กรุณาตรวจสอบตัวเลขอีกครั้ง');
-    idCardEl?.focus();
     return;
   }
 
@@ -331,41 +387,30 @@ async function handleFormSubmit(e) {
   }
 
   const pdpaCheck = document.getElementById('pdpa-consent');
-  if (!pdpaCheck || !pdpaCheck.checked) {
-    alert('กรุณาทำเครื่องหมายยินยอมเปิดเผยข้อมูลส่วนบุคคล (PDPA) เพื่อดำเนินการต่อ');
-    pdpaCheck?.focus();
-    return;
-  }
- 
-  const requiredFileFields = [
-    { id: 'filePhoto', label: 'ภาพถ่ายหน้าตรง' },
-    { id: 'fileIdCard', label: 'บัตรประชาชน (ด้านหน้า)' },
-    { id: 'fileEdu', label: 'วุฒิการศึกษา' }
-  ];
-  for (const f of requiredFileFields) {
-    const fileInput = document.getElementById(f.id);
-    if (!fileInput || !fileInput.files || !fileInput.files[0]) {
-      alert(`กรุณาแนบไฟล์ "${f.label}" ซึ่งเป็นเอกสารที่จำเป็นต้องแนบก่อนส่งใบสมัคร`);
-      fileInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-  }
- 
-  if (!document.getElementById('emp-working')?.checked) {
-    const unemployedSelectEl = document.getElementById('unemployedReason');
-    const unemployedOtherEl = document.getElementById('unemployedReasonOtherText');
-    if (unemployedSelectEl?.value === 'other' && !(unemployedOtherEl?.value || '').trim()) {
-      alert('กรุณาระบุสถานภาพปัจจุบัน (ช่อง "อื่นๆ")');
-      unemployedOtherEl?.focus();
-      return;
-    }
-  }
  
   const MAX_FILE_MB = 10;
   for (const fid of ['filePhoto', 'fileIdCard', 'fileEdu', 'fileTranscript', 'fileWorkCert']) {
     const f = document.getElementById(fid)?.files?.[0];
-    if (f && f.size > MAX_FILE_MB * 1024 * 1024) {
+    if (!f) continue;
+    if (f.size === 0) {
+      alert(`ไฟล์ "${f.name}" ไม่มีข้อมูล (0 bytes) กรุณาเลือกไฟล์ใหม่อีกครั้ง`);
+      document.getElementById(fid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (f.size > MAX_FILE_MB * 1024 * 1024) {
       alert(`ไฟล์ "${f.name}" มีขนาดใหญ่เกิน ${MAX_FILE_MB} MB กรุณาลดขนาดไฟล์แล้วลองใหม่`);
+      document.getElementById(fid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const mt = (typeof inferFileMimeType === 'function') ? inferFileMimeType(f) : (f.type || '');
+    if (fid === 'filePhoto') {
+      if (!mt.startsWith('image/') || mt === 'image/svg+xml') {
+        alert(`ไฟล์ภาพถ่าย "${f.name}" ต้องเป็นไฟล์รูปภาพ (JPG/PNG/WEBP) เท่านั้น`);
+        document.getElementById(fid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+    } else if (mt === 'image/svg+xml' || !(mt.startsWith('image/') || mt === 'application/pdf')) {
+      alert(`ไฟล์ "${f.name}" ต้องเป็นไฟล์รูปภาพหรือ PDF เท่านั้น`);
       document.getElementById(fid)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -375,7 +420,7 @@ async function handleFormSubmit(e) {
   const submitBtn = document.querySelector('#registration-form button[type="submit"]');
   if (submitBtn) submitBtn.disabled = true;
  
-  showLoading(true);
+  showLoading(true, 'กำลังเตรียมข้อมูลใบสมัคร...');
  
   try {
  
@@ -397,78 +442,81 @@ async function handleFormSubmit(e) {
   const dateStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${thaiYear}`;
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const newId = pendingSubmissionId || `BW-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getTime()).slice(-6)}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+  if (pendingSubmissionId !== newId) {
+    pendingUploadCache = {};
+  }
   pendingSubmissionId = newId;
- 
+
+  const valTrim = id => (document.getElementById(id)?.value || '').trim();
+  const isDisability = Boolean(document.getElementById('body-disability')?.checked);
+  const isEmployed = Boolean(document.getElementById('emp-working')?.checked);
+  const selectedSector = isEmployed ? (document.querySelector('input[name="workSector"]:checked')?.value || '') : '';
+  const selectedJobAssist = document.querySelector('input[name="jobAssist"]:checked')?.value || 'not_needed';
+
   const newApplicant = {
     id: newId,
     submittedAt: `${localDateStr(now)} ${timeStr}`,
     submittedAtDate: dateStr,
-    agency: document.getElementById('agency')?.value || 'ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์',
+    agency: valTrim('agency') || 'ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์',
     objectives: getChecked('input[name="objectives"]'),
     tests: getChecked('input[name="tests"]'),
-    course: document.getElementById('course')?.value || '',
-    trainingHours: document.getElementById('trainingHours')?.value || '',
-    branch: document.getElementById('branch')?.value || '',
-    level: document.getElementById('level')?.value || '',
+    course: valTrim('course'),
+    trainingHours: valTrim('trainingHours'),
+    branch: valTrim('branch'),
+    level: valTrim('level'),
     applicantTypes: getChecked('input[name="applicantTypes"]'),
-    startDate: document.getElementById('startDate')?.value || '',
-    endDate: document.getElementById('endDate')?.value || '',
-    title: document.getElementById('title')?.value || '',
-    firstName: document.getElementById('firstName')?.value || '',
-    lastName: document.getElementById('lastName')?.value || '',
-    gender: document.getElementById('gender')?.value || '',
-    fullNameEn: document.getElementById('fullNameEn')?.value || '',
-    idCard: document.getElementById('idCard')?.value || '',
-    nationality: document.getElementById('nationality')?.value || 'ไทย',
-    birthDate: document.getElementById('birthDate')?.value || '',
-    phone: formatPhoneNumber(document.getElementById('phone')?.value || ''),
-    email: document.getElementById('email')?.value || '',
-    addressNo: (document.getElementById('addressNo')?.value || '').trim(),
-    moo: document.getElementById('moo')?.value || '',
-    street: document.getElementById('street')?.value || '',
-    soi: document.getElementById('soi')?.value || '',
-    province: document.getElementById('address-province')?.value || '',
-    district: document.getElementById('address-district')?.value || '',
-    subdistrict: document.getElementById('address-subdistrict')?.value || '',
-    zipcode: document.getElementById('address-zipcode')?.value || '',
-    education: document.getElementById('education')?.value || '',
-    educationMajor: document.getElementById('educationMajor')?.value || '',
-    bodyCondition: document.getElementById('body-disability')?.checked ? 'พิการ' : 'ปกติ',
-    disabilities: getChecked('input[name="disabilities"]'),
-    employmentStatus: document.getElementById('emp-working')?.checked ? 'employed' : 'unemployed',
-    workSector: document.getElementById('emp-working')?.checked ? (document.querySelector('input[name="workSector"]:checked')?.value || '') : '',
-    govtType: (document.getElementById('emp-working')?.checked && document.querySelector('input[name="workSector"]:checked')?.value === 'government')
-      ? (document.getElementById('govt-sub-select')?.value || '')
+    startDate: valTrim('startDate'),
+    endDate: valTrim('endDate'),
+    title: valTrim('title'),
+    firstName: valTrim('firstName'),
+    lastName: valTrim('lastName'),
+    gender: valTrim('gender'),
+    fullNameEn: valTrim('fullNameEn'),
+    idCard: valTrim('idCard'),
+    nationality: valTrim('nationality') || 'ไทย',
+    birthDate: valTrim('birthDate'),
+    phone: formatPhoneNumber(valTrim('phone')),
+    email: valTrim('email'),
+    addressNo: valTrim('addressNo'),
+    moo: valTrim('moo'),
+    street: valTrim('street'),
+    soi: valTrim('soi'),
+    province: valTrim('address-province'),
+    district: valTrim('address-district'),
+    subdistrict: valTrim('address-subdistrict'),
+    zipcode: valTrim('address-zipcode'),
+    education: valTrim('education'),
+    educationMajor: valTrim('educationMajor'),
+    bodyCondition: isDisability ? 'พิการ' : 'ปกติ',
+    disabilities: isDisability ? getChecked('input[name="disabilities"]') : [],
+    employmentStatus: isEmployed ? 'employed' : 'unemployed',
+    workSector: selectedSector,
+    govtType: (isEmployed && selectedSector === 'government') ? valTrim('govt-sub-select') : '',
+    freelanceType: (isEmployed && selectedSector === 'business') ? valTrim('freelance-sub-select') : '',
+    monthlyIncome: isEmployed ? valTrim('monthlyIncome') : '',
+    occupation: isEmployed ? valTrim('occupation') : '',
+    position: isEmployed ? valTrim('position') : '',
+    workExperienceYears: isEmployed ? valTrim('workExperienceYears') : '',
+    workplaceName: isEmployed ? valTrim('workplaceName') : '',
+    workplaceProvince: isEmployed ? valTrim('workplaceProvince') : '',
+    workplacePhone: isEmployed ? formatPhoneNumber(valTrim('workplacePhone')) : '',
+    industryGroup: isEmployed ? valTrim('industryGroup') : '',
+    unemployedReason: !isEmployed
+      ? ((valTrim('unemployedReason') === 'other') ? valTrim('unemployedReasonOtherText') : valTrim('unemployedReason'))
       : '',
-    freelanceType: (document.getElementById('emp-working')?.checked && document.querySelector('input[name="workSector"]:checked')?.value === 'business')
-      ? (document.getElementById('freelance-sub-select')?.value || '')
-      : '',
-    monthlyIncome: document.getElementById('emp-working')?.checked ? (document.getElementById('monthlyIncome')?.value || '') : '',
-    occupation: document.getElementById('emp-working')?.checked ? (document.getElementById('occupation')?.value || '') : '',
-    position: document.getElementById('emp-working')?.checked ? (document.getElementById('position')?.value || '') : '',
-    workExperienceYears: document.getElementById('emp-working')?.checked ? (document.getElementById('workExperienceYears')?.value || '') : '',
-    workplaceName: document.getElementById('emp-working')?.checked ? (document.getElementById('workplaceName')?.value || '') : '',
-    workplaceProvince: document.getElementById('emp-working')?.checked ? (document.getElementById('workplaceProvince')?.value || '') : '',
-    workplacePhone: document.getElementById('emp-working')?.checked ? formatPhoneNumber(document.getElementById('workplacePhone')?.value || '') : '',
-    industryGroup: document.getElementById('emp-working')?.checked ? (document.getElementById('industryGroup')?.value || '') : '',
-    unemployedReason: !document.getElementById('emp-working')?.checked
-      ? ((document.getElementById('unemployedReason')?.value === 'other')
-          ? (document.getElementById('unemployedReasonOtherText')?.value || '').trim()
-          : (document.getElementById('unemployedReason')?.value || ''))
-      : '',
-    infoSource: document.getElementById('infoSource')?.value || '',
-    pdpaConsent: true,
-    jobAssist: document.querySelector('input[name="jobAssist"]:checked')?.value || 'not_needed',
-    jobPosition: document.getElementById('jobPosition')?.value || '',
-    jobIndustry: document.getElementById('jobIndustry')?.value || '',
-    jobCountry: document.getElementById('jobCountry')?.value || '',
+    infoSource: valTrim('infoSource'),
+    pdpaConsent: Boolean(pdpaCheck && pdpaCheck.checked),
+    jobAssist: selectedJobAssist,
+    jobPosition: selectedJobAssist === 'domestic' ? valTrim('jobPosition') : '',
+    jobIndustry: selectedJobAssist === 'domestic' ? valTrim('jobIndustry') : '',
+    jobCountry: selectedJobAssist === 'overseas' ? valTrim('jobCountry') : '',
     photoDataUrl: photoDataUrl,
     photoUrl: '',
     idCardFileUrl: '',
     educationFileUrl: '',
     transcriptFileUrl: '',
     workCertFileUrl: '',
-    hasPhoto: Boolean(photoDataUrl),
+    hasPhoto: Boolean(photoDataUrl || document.getElementById('filePhoto')?.files?.[0]),
     hasIdCardFile: Boolean(document.getElementById('fileIdCard')?.files?.[0]),
     hasEducationFile: Boolean(document.getElementById('fileEdu')?.files?.[0]),
     hasTranscriptFile: Boolean(document.getElementById('fileTranscript')?.files?.[0]),
@@ -478,37 +526,88 @@ async function handleFormSubmit(e) {
   if (sheetUrl) {
     try {
       const subfolder = buildApplicantFolderName(newApplicant);
-      const photoUploadFile = await resizeImageToFile(document.getElementById('filePhoto')?.files?.[0], 1280);
-      const [photoUrl, idCardUrl, eduUrl, transcriptUrl, workCertUrl] = await Promise.all([
-        uploadFileToDrive(sheetUrl, photoUploadFile, `รูปถ่าย_${newApplicant.id}.jpg`, subfolder),
-        uploadFileToDrive(sheetUrl, document.getElementById('fileIdCard')?.files?.[0], `บัตรประชาชน_${newApplicant.id}`, subfolder),
-        uploadFileToDrive(sheetUrl, document.getElementById('fileEdu')?.files?.[0], `วุฒิการศึกษา_${newApplicant.id}`, subfolder),
-        uploadFileToDrive(sheetUrl, document.getElementById('fileTranscript')?.files?.[0], `ทรานสคริปต์_${newApplicant.id}`, subfolder),
-        uploadFileToDrive(sheetUrl, document.getElementById('fileWorkCert')?.files?.[0], `ใบรับรองงาน_${newApplicant.id}`, subfolder)
-      ]);
-      newApplicant.photoUrl = photoUrl;
-      newApplicant.idCardFileUrl = idCardUrl;
-      newApplicant.educationFileUrl = eduUrl;
-      newApplicant.transcriptFileUrl = transcriptUrl;
-      newApplicant.workCertFileUrl = workCertUrl;
+
+      const prepareUploadFile = async (file, maxSide) => {
+        if (!file) return null;
+        const mt = (typeof inferFileMimeType === 'function') ? inferFileMimeType(file) : (file.type || '');
+        if (mt.startsWith('image/') && mt !== 'image/gif' && mt !== 'image/svg+xml') {
+          return await resizeImageToFile(file, maxSide, file.name);
+        }
+        return file;
+      };
+
+      const uploadCachedOrNew = async (cacheKey, origFile, maxSide, targetName) => {
+        if (!origFile) return { url: '', error: '' };
+        const sig = `${origFile.name}:${origFile.size}:${origFile.lastModified}`;
+        if (pendingUploadCache[cacheKey] && pendingUploadCache[cacheKey].sig === sig && pendingUploadCache[cacheKey].url) {
+          return { url: pendingUploadCache[cacheKey].url, error: '' };
+        }
+        const uploadFile = await prepareUploadFile(origFile, maxSide);
+        const res = (typeof uploadFileToDriveWithResult === 'function')
+          ? await uploadFileToDriveWithResult(sheetUrl, uploadFile, targetName, subfolder)
+          : { url: await uploadFileToDrive(sheetUrl, uploadFile, targetName, subfolder), error: lastUploadError };
+        if (res.url) {
+          pendingUploadCache[cacheKey] = { sig, url: res.url };
+        }
+        return res;
+      };
+
+      const rawPhotoFile = document.getElementById('filePhoto')?.files?.[0];
+      const idCardFile = document.getElementById('fileIdCard')?.files?.[0];
+      const eduFile = document.getElementById('fileEdu')?.files?.[0];
+      const transcriptFile = document.getElementById('fileTranscript')?.files?.[0];
+      const workCertFile = document.getElementById('fileWorkCert')?.files?.[0];
+
+      const uploadTasks = [
+        ['filePhoto', rawPhotoFile, 1280, `รูปถ่าย_${newApplicant.id}.jpg`, 'ภาพถ่ายหน้าตรง'],
+        ['fileIdCard', idCardFile, 1600, `บัตรประชาชน_${newApplicant.id}`, 'บัตรประชาชน'],
+        ['fileEdu', eduFile, 1600, `วุฒิการศึกษา_${newApplicant.id}`, 'วุฒิการศึกษา'],
+        ['fileTranscript', transcriptFile, 1600, `ทรานสคริปต์_${newApplicant.id}`, 'ทรานสคริปต์'],
+        ['fileWorkCert', workCertFile, 1600, `ใบรับรองงาน_${newApplicant.id}`, 'ใบรับรองการทำงาน']
+      ];
+      const totalFilesToUpload = uploadTasks.filter(t => Boolean(t[1])).length;
+      let uploadedStep = 0;
+      const resultsByKey = {};
+      for (const [key, fileObj, maxSide, targetName, label] of uploadTasks) {
+        if (fileObj) {
+          uploadedStep += 1;
+          showLoading(true, `กำลังอัปโหลด${label} (${uploadedStep}/${totalFilesToUpload})...`);
+        }
+        resultsByKey[key] = await uploadCachedOrNew(key, fileObj, maxSide, targetName);
+      }
+      const photoRes = resultsByKey.filePhoto;
+      const idCardRes = resultsByKey.fileIdCard;
+      const eduRes = resultsByKey.fileEdu;
+      const transcriptRes = resultsByKey.fileTranscript;
+      const workCertRes = resultsByKey.fileWorkCert;
+
+      newApplicant.photoUrl = photoRes.url;
+      newApplicant.idCardFileUrl = idCardRes.url;
+      newApplicant.educationFileUrl = eduRes.url;
+      newApplicant.transcriptFileUrl = transcriptRes.url;
+      newApplicant.workCertFileUrl = workCertRes.url;
 
       const uploadChecks = [
-        ['filePhoto', photoUrl, 'ภาพถ่ายหน้าตรง'],
-        ['fileIdCard', idCardUrl, 'บัตรประชาชน'],
-        ['fileEdu', eduUrl, 'วุฒิการศึกษา'],
-        ['fileTranscript', transcriptUrl, 'ทรานสคริปต์'],
-        ['fileWorkCert', workCertUrl, 'ใบรับรองการทำงาน']
+        ['filePhoto', photoRes, 'ภาพถ่ายหน้าตรง'],
+        ['fileIdCard', idCardRes, 'บัตรประชาชน'],
+        ['fileEdu', eduRes, 'วุฒิการศึกษา'],
+        ['fileTranscript', transcriptRes, 'ทรานสคริปต์'],
+        ['fileWorkCert', workCertRes, 'ใบรับรองการทำงาน']
       ];
-      const failedUploads = uploadChecks
-        .filter(([id, url]) => document.getElementById(id)?.files?.[0] && !url)
-        .map(x => x[2]);
-      if (failedUploads.length > 0) {
-        const goOn = confirm('อัปโหลดไฟล์ต่อไปนี้ไม่สำเร็จ: ' + failedUploads.join(', ') +
+      const failedItems = uploadChecks
+        .filter(([id, res]) => document.getElementById(id)?.files?.[0] && !res.url);
+      if (failedItems.length > 0) {
+        showLoading(false);
+        const failedNames = failedItems.map(x => x[2]);
+        const firstErr = failedItems.map(x => x[1].error).find(Boolean) || '';
+        const errHint = firstErr ? `\nสาเหตุ: ${firstErr}` : '';
+        const goOn = confirm('อัปโหลดไฟล์ต่อไปนี้ไม่สำเร็จ: ' + failedNames.join(', ') + errHint +
           '\n\nกด "ตกลง" เพื่อส่งใบสมัครต่อโดยไม่มีไฟล์เหล่านี้ (ต้องส่งไฟล์ให้เจ้าหน้าที่ภายหลัง)\nกด "ยกเลิก" เพื่อกลับไปตรวจสอบอินเทอร์เน็ตแล้วลองส่งใหม่');
         if (!goOn) return;
+        showLoading(true, 'กำลังเตรียมข้อมูลใบสมัคร...');
       }
     } catch (err) {
-      console.warn('อัปโหลดไฟล์ขึ้น Google Drive ไม่สำเร็จ (ข้อมูลยังถูกบันทึกในเครื่องได้ตามปกติ):', err);
+      console.warn('อัปโหลดไฟล์ขึ้น Google Drive ไม่สำเร็จ:', err);
     }
   }
  
@@ -520,9 +619,10 @@ async function handleFormSubmit(e) {
   let sheetOk = false;
   let sheetMsg = '';
   try {
+    showLoading(true, 'กำลังบันทึกข้อมูลลง Google Sheet...');
     const payloadForSheet = Object.assign({}, newApplicant);
     delete payloadForSheet.photoDataUrl;
-    const result = await callGasApi(sheetUrl, { action: 'addApplicant', data: payloadForSheet });
+    const result = await callGasApi(sheetUrl, { action: 'addApplicant', data: payloadForSheet }, 45000);
     sheetOk = Boolean(result && result.status === 'success');
     sheetMsg = (result && result.message) || '';
   } catch (err) {
@@ -535,7 +635,9 @@ async function handleFormSubmit(e) {
   }
 
   pendingSubmissionId = '';
+  pendingUploadCache = {};
   showLoading(false);
+  if (typeof showToast === 'function') showToast('บันทึกใบสมัครลง Google Sheet สำเร็จแล้ว', 'success');
   showSubmitSuccessModal(newApplicant);
  
   } finally {
@@ -558,7 +660,7 @@ function showSubmitSuccessModal(applicant) {
             <div class="text-blue-900 font-bold text-base">${escapeHtml(applicant.id)}</div>
           </div>
         </div>
-        <div><strong>ชื่อ-นามสกุล:</strong> ${escapeHtml(applicant.title)} ${escapeHtml(applicant.firstName)} ${escapeHtml(applicant.lastName)}</div>
+        <div><strong>ชื่อ-นามสกุล:</strong> ${(applicant.firstName || applicant.lastName) ? escapeHtml([applicant.title, applicant.firstName, applicant.lastName].filter(Boolean).join(' ')) : '-'}</div>
         <div><strong>หลักสูตร:</strong> ${escapeHtml(applicant.course) || '-'}</div>
         <div><strong>เบอร์โทรศัพท์:</strong> ${escapeHtml(formatPhoneNumber(applicant.phone))}</div>
         <div><strong>วันที่สมัคร:</strong> ${escapeHtml(applicant.submittedAtDate)}</div>
@@ -615,8 +717,12 @@ function closeSuccessModal() {
   }
 }
  
-function showLoading(show) {
+function showLoading(show, text) {
   const spinner = document.getElementById('global-spinner-overlay');
+  const textEl = document.getElementById('global-spinner-text');
+  if (textEl) {
+    textEl.textContent = text || 'กำลังประมวลผลข้อมูล...';
+  }
   if (spinner) {
     if (show) {
       spinner.classList.remove('hidden');
@@ -665,7 +771,7 @@ function isValidThaiNationalId(digits) {
   return ((11 - (sum % 11)) % 10) === parseInt(digits[12], 10);
 }
 
-function resizeImageToFile(file, maxSide) {
+function resizeImageToFile(file, maxSide, fallbackName) {
   return new Promise(resolve => {
     if (!file) { resolve(file); return; }
     const url = URL.createObjectURL(file);
@@ -680,9 +786,10 @@ function resizeImageToFile(file, maxSide) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const outBase = String(fallbackName || file.name || 'image').replace(/\.[^.]+$/, '');
         canvas.toBlob(blob => {
           URL.revokeObjectURL(url);
-          resolve(blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file);
+          resolve(blob ? new File([blob], outBase + '.jpg', { type: 'image/jpeg' }) : file);
         }, 'image/jpeg', 0.88);
       } catch (e) { URL.revokeObjectURL(url); resolve(file); }
     };
@@ -713,8 +820,10 @@ function resetFormDynamicUi() {
   ['filePhoto', 'fileIdCard', 'fileEdu', 'fileTranscript', 'fileWorkCert'].forEach(id => {
     const l = $(id + 'Label');
     if (l) { l.textContent = 'ยังไม่ได้เลือกไฟล์'; l.classList.remove('text-green-600', 'font-semibold'); }
+    $(id)?.closest('.upload-dropzone')?.classList.remove('has-file');
   });
   if ($('district-options')) $('district-options').innerHTML = '';
   if ($('subdistrict-options')) $('subdistrict-options').innerHTML = '';
   pendingSubmissionId = '';
+  pendingUploadCache = {};
 }

@@ -1,3 +1,46 @@
+function showToast(message, type = 'info', durationMs = 4500) {
+  if (typeof document === 'undefined') return;
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.setAttribute('aria-live', 'polite');
+    document.body.appendChild(container);
+  }
+  const styles = {
+    success: 'bg-emerald-950/95 text-emerald-50 border-emerald-500/40',
+    error: 'bg-rose-950/95 text-rose-50 border-rose-500/40',
+    warning: 'bg-amber-950/95 text-amber-50 border-amber-500/40',
+    info: 'bg-slate-900/95 text-slate-50 border-sky-500/40'
+  };
+  const icons = { success: '✓', error: '!', warning: '⚠', info: 'ℹ' };
+  const iconColors = {
+    success: 'bg-emerald-500 text-white',
+    error: 'bg-rose-500 text-white',
+    warning: 'bg-amber-500 text-slate-950',
+    info: 'bg-sky-500 text-white'
+  };
+  const t = styles[type] ? type : 'info';
+  const toast = document.createElement('div');
+  toast.className = `toast-item flex items-start gap-2.5 px-3.5 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm ${styles[t]}`;
+  toast.innerHTML = `
+    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0 mt-0.5 ${iconColors[t]}">${icons[t]}</span>
+    <span class="flex-1 leading-snug whitespace-pre-line">${escapeHtml(message)}</span>
+    <button type="button" aria-label="ปิดการแจ้งเตือน" class="text-white/60 hover:text-white text-xs leading-none px-1">✕</button>
+  `;
+  const removeToast = () => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(-6px)';
+    toast.style.transition = 'all 0.16s ease';
+    setTimeout(() => toast.remove(), 160);
+  };
+  toast.querySelector('button').addEventListener('click', removeToast);
+  container.appendChild(toast);
+  if (durationMs > 0) {
+    setTimeout(removeToast, durationMs);
+  }
+}
+
 function escapeHtml(str) {
   if (str === undefined || str === null) return '';
   return String(str)
@@ -31,6 +74,12 @@ function cleanAddressNo(val) {
   if (str.startsWith("'")) {
     str = str.substring(1).trim();
   }
+  if (/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(str)) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return `${d.getDate()}/${d.getMonth() + 1}`;
+    }
+  }
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
     const parts = str.split('T')[0].split('-');
     return `${parseInt(parts[2], 10)}/${parseInt(parts[1], 10)}`;
@@ -40,9 +89,12 @@ function cleanAddressNo(val) {
 
 function buildApplicantFolderName(applicant) {
   const a = applicant || {};
-  const parts = [a.title, a.firstName, a.lastName]
-    .map(s => (s === undefined || s === null) ? '' : String(s).trim())
-    .filter(Boolean);
+  const hasName = Boolean(String(a.firstName || '').trim() || String(a.lastName || '').trim());
+  const parts = hasName
+    ? [a.title, a.firstName, a.lastName]
+        .map(s => (s === undefined || s === null) ? '' : String(s).trim())
+        .filter(Boolean)
+    : [];
   let name = parts.join(' ').replace(/\s+/g, ' ').trim();
   name = name.replace(/[\/\\:*?"<>|]/g, '').trim();
   if (!name) name = a.id || ('ผู้สมัคร_' + Date.now());
@@ -57,7 +109,18 @@ function withAuthToken(url) {
 }
 
 const GAS_URL_PATTERN = /^https:\/\/script\.google(usercontent)?\.com\//;
-const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyG73tEXB4tLV1C0SKISz3M6d-VlWcENVaPNHxIhoOO7IvzqBAe7aJE75TwPtNH3BU7/exec';
+const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbybQ9gpXdDh8edX1xB6olw_ONKanW0rvUsDw_s85c2r5-Dv5U57M3RCzGlP74z7oZOC/exec';
+
+function syncDefaultGasUrlSnapshot_() {
+  try {
+    const prevDefault = localStorage.getItem('bw_gas_default_url_snapshot');
+    if (prevDefault !== DEFAULT_GAS_WEB_APP_URL) {
+      localStorage.removeItem('bw_gas_web_app_url');
+      localStorage.setItem('bw_gas_default_url_snapshot', DEFAULT_GAS_WEB_APP_URL);
+    }
+  } catch (e) { }
+}
+syncDefaultGasUrlSnapshot_();
 
 function getGasWebAppUrl() {
   try {
@@ -81,12 +144,24 @@ function setGasWebAppUrl(url) {
 
 let GAS_WEB_APP_URL = getGasWebAppUrl();
 
+function buildGasUrl(baseUrl, action, params) {
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  const query = new URLSearchParams({ action: action });
+  if (params) {
+    Object.keys(params).forEach(k => {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+        query.set(k, String(params[k]));
+      }
+    });
+  }
+  return baseUrl + sep + query.toString();
+}
+
 async function pingGasApi(url, timeoutMs = 15000) {
   const targetUrl = (url || getGasWebAppUrl()).trim();
   const startTime = Date.now();
   try {
-    const sep = targetUrl.includes('?') ? '&' : '?';
-    const res = await fetchGasApi(targetUrl + sep + 'action=ping', timeoutMs);
+    const res = await fetchGasApi(buildGasUrl(targetUrl, 'ping'), timeoutMs);
     const latency = Date.now() - startTime;
     if (res && res.status === 'success') {
       return { ok: true, latency, message: res.message || 'เชื่อมต่อสำเร็จ', timestamp: res.timestamp || new Date().toISOString() };
@@ -97,12 +172,25 @@ async function pingGasApi(url, timeoutMs = 15000) {
   }
 }
 
+function formatGasFetchError_(err, url) {
+  if (err && err.name === 'AbortError') return 'หมดเวลาเชื่อมต่อ (timeout)';
+  const msg = (err && err.message) ? err.message : String(err);
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    console.error('GAS fetch failed for URL:', url, err);
+    return 'ไม่สามารถเชื่อมต่อ Google Apps Script ได้ (Failed to fetch) — กรุณาตรวจสอบ: 1) อินเทอร์เน็ต/Firewall/ส่วนขยายบล็อกโฆษณา 2) ใน Apps Script Deploy Web App ตั้งค่า "เรียกใช้ในฐานะ: ฉัน (Me)" และ "ผู้มีสิทธิ์เข้าถึง: ทุกคน (Anyone)" 3) URL ในไฟล์ gs-api.js (DEFAULT_GAS_WEB_APP_URL) ตรงกับ Deployment ล่าสุด';
+  }
+  return msg;
+}
+
 async function callGasApi(url, payload, timeoutMs = 25000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const resp = await fetch(url, {
       method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
       body: JSON.stringify(payload),
       signal: controller.signal
     });
@@ -110,12 +198,12 @@ async function callGasApi(url, payload, timeoutMs = 25000) {
     try {
       return JSON.parse(text);
     } catch (parseErr) {
-      return { status: 'error', message: 'ไม่สามารถแปลงผลลัพธ์จาก Apps Script เป็น JSON ได้: ' + text.slice(0, 300) };
+      return { status: 'error', message: 'ไม่สามารถแปลงผลลัพธ์จาก Apps Script เป็น JSON ได้ (HTTP ' + resp.status + '): ' + text.slice(0, 300) };
     }
   } catch (err) {
     return {
       status: 'error',
-      message: (err && err.name === 'AbortError') ? 'หมดเวลาเชื่อมต่อ (timeout)' : ((err && err.message) || String(err))
+      message: formatGasFetchError_(err, url)
     };
   } finally {
     clearTimeout(timer);
@@ -126,17 +214,22 @@ async function fetchGasApi(url, timeoutMs = 25000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(url, { signal: controller.signal });
+    const resp = await fetch(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: controller.signal
+    });
     const text = await resp.text();
     try {
       return JSON.parse(text);
     } catch (parseErr) {
-      return { status: 'error', message: 'ไม่สามารถแปลงผลลัพธ์จาก Apps Script เป็น JSON ได้: ' + text.slice(0, 300) };
+      return { status: 'error', message: 'ไม่สามารถแปลงผลลัพธ์จาก Apps Script เป็น JSON ได้ (HTTP ' + resp.status + '): ' + text.slice(0, 300) };
     }
   } catch (err) {
     return {
       status: 'error',
-      message: (err && err.name === 'AbortError') ? 'หมดเวลาเชื่อมต่อ (timeout)' : ((err && err.message) || String(err))
+      message: formatGasFetchError_(err, url)
     };
   } finally {
     clearTimeout(timer);
@@ -153,26 +246,59 @@ function fileToBase64(file) {
   });
 }
 
-async function uploadFileToDrive(sheetUrl, file, fileName, subfolder, timeoutMs = 60000) {
-  if (!file || !sheetUrl) return '';
+function inferFileMimeType(file) {
+  if (!file) return 'application/octet-stream';
+  if (file.type && file.type !== 'application/octet-stream') return file.type;
+  const name = String(file.name || '').toLowerCase();
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.gif')) return 'image/gif';
+  if (name.endsWith('.webp')) return 'image/webp';
+  if (name.endsWith('.bmp')) return 'image/bmp';
+  return file.type || 'application/octet-stream';
+}
+
+function withFileExtension(baseName, file) {
+  if (!baseName) return file ? file.name : '';
+  if (/\.[a-zA-Z0-9]{2,5}$/.test(baseName)) return baseName;
+  const orig = String((file && file.name) || '');
+  const m = orig.match(/(\.[a-zA-Z0-9]{2,5})$/);
+  return m ? (baseName + m[1].toLowerCase()) : baseName;
+}
+
+let lastUploadError = '';
+async function uploadFileToDriveWithResult(sheetUrl, file, fileName, subfolder, timeoutMs = 60000) {
+  if (!file || !sheetUrl) return { url: '', error: 'ไม่พบไฟล์หรือ Web App URL' };
   try {
     const base64Data = await fileToBase64(file);
+    const resolvedName = withFileExtension(fileName || file.name, file);
     const result = await callGasApi(sheetUrl, {
       action: 'uploadFile',
-      fileName: fileName || file.name,
-      mimeType: file.type || 'application/octet-stream',
+      fileName: resolvedName,
+      mimeType: inferFileMimeType(file),
       base64Data,
       subfolder: subfolder || ''
     }, timeoutMs);
     if (result && result.status === 'success') {
-      return result.directUrl || result.url || '';
+      return { url: result.directUrl || result.url || '', error: '' };
     }
-    console.warn('อัปโหลดไฟล์ไม่สำเร็จ:', result && result.message);
-    return '';
+    const errMsg = (result && result.message) || 'ไม่ทราบสาเหตุ';
+    lastUploadError = errMsg;
+    console.warn('อัปโหลดไฟล์ไม่สำเร็จ:', errMsg);
+    return { url: '', error: errMsg };
   } catch (err) {
+    const errMsg = (err && err.message) || String(err);
+    lastUploadError = errMsg;
     console.warn('อัปโหลดไฟล์เกิดข้อผิดพลาด:', err);
-    return '';
+    return { url: '', error: errMsg };
   }
+}
+
+async function uploadFileToDrive(sheetUrl, file, fileName, subfolder, timeoutMs = 60000) {
+  lastUploadError = '';
+  const res = await uploadFileToDriveWithResult(sheetUrl, file, fileName, subfolder, timeoutMs);
+  return res.url;
 }
 
 function extractDriveFileId(url) {
@@ -185,19 +311,23 @@ function extractDriveFileId(url) {
 }
 
 let lastFileFetchError = '';
+let lastFileFetchStatus = '';
 async function fetchFileAsDataUri(sheetUrl, fileId, timeoutMs = 90000) {
   lastFileFetchError = '';
+  lastFileFetchStatus = '';
   if (!fileId || !sheetUrl) { lastFileFetchError = 'ไม่พบรหัสไฟล์หรือ Web App URL'; return ''; }
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const url = withAuthToken(sheetUrl + '?action=getFileBase64&fileId=' + encodeURIComponent(fileId));
+      const url = withAuthToken(buildGasUrl(sheetUrl, 'getFileBase64', { fileId }));
       const result = await fetchGasApi(url, timeoutMs);
       if (result && result.status === 'success' && result.dataUri) {
         return result.dataUri;
       }
+      lastFileFetchStatus = (result && result.status) || 'error';
       lastFileFetchError = (result && result.message) || 'ไม่ทราบสาเหตุ';
       if (result && result.status === 'unauthorized') break;
     } catch (err) {
+      lastFileFetchStatus = 'error';
       lastFileFetchError = (err && err.message) || String(err);
     }
   }

@@ -14,6 +14,7 @@ let currentManagerName = '';
 let pinVerifying = false;
 let pinFailCount = 0;
 let pinLockedUntil = 0;
+const togglingAttendanceIds = new Set();
 
 function parseSubmittedAtDate(value) {
   if (!value) return new Date(0);
@@ -25,10 +26,8 @@ function parseSubmittedAtDate(value) {
 document.addEventListener('DOMContentLoaded', () => {
   applicants = [];
   try { localStorage.removeItem(STORAGE_KEYS.APPLICANTS); } catch (e) { /* ignore */ }
-  calendarEvents = []; try { localStorage.removeItem(STORAGE_KEYS.CALENDAR_EVENTS); } catch (e) { /* ignore */ }
-  if (!localStorage.getItem(STORAGE_KEYS.CALENDAR_EVENTS)) {
-    void 0;
-  }
+  calendarEvents = [];
+  try { localStorage.removeItem(STORAGE_KEYS.CALENDAR_EVENTS); } catch (e) { /* ignore */ }
 
   setupPinLock();
   setupAdminNavigation();
@@ -70,7 +69,7 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
   let ok = true;
 
   try {
-    const applicantsResult = await fetchGasApi(withAuthToken(sheetUrl + '?action=getApplicants'));
+    const applicantsResult = await fetchGasApi(withAuthToken(buildGasUrl(sheetUrl, 'getApplicants')));
     if (applicantsResult && applicantsResult.status === 'unauthorized') {
       if (isAuthenticated) {
         forceAdminLogout('เซสชันผู้ดูแลระบบหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -104,7 +103,7 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
   }
 
   try {
-    const eventsResult = await fetchGasApi(withAuthToken(sheetUrl + '?action=getCalendarEvents'));
+    const eventsResult = await fetchGasApi(withAuthToken(buildGasUrl(sheetUrl, 'getCalendarEvents')));
     if (eventsResult && eventsResult.status === 'unauthorized') {
       if (isAuthenticated) {
         forceAdminLogout('เซสชันผู้ดูแลระบบหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -113,7 +112,6 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
     }
     if (eventsResult && eventsResult.status === 'success' && Array.isArray(eventsResult.data)) {
       calendarEvents = eventsResult.data;
-      void 0;
     } else {
       ok = false;
       if (!options.silent) console.warn('ดึงข้อมูลปฏิทินจาก Google Sheet ไม่สำเร็จ:', eventsResult && eventsResult.message);
@@ -212,37 +210,53 @@ function setupPinLock() {
       renderCalendar();
       renderApplicantsTable();
       updateNotificationsUI();
-      showLoading(true);
-      syncFromGoogleSheet(GAS_WEB_APP_URL, { silent: true })
-        .then(() => {
+      showLoading(true, 'กำลังโหลดข้อมูลจาก Google Sheet...');
+      syncFromGoogleSheet(GAS_WEB_APP_URL, { silent: false })
+        .then((ok) => {
           renderCalendar();
           renderApplicantsTable();
           updateNotificationsUI();
+          if (ok) {
+            updateLastSyncDisplay(true);
+            if (typeof showToast === 'function') showToast(`เข้าสู่ระบบสำเร็จ • โหลดข้อมูลผู้สมัคร ${applicants.length} รายการ`, 'success');
+          } else if (isAuthenticated) {
+            alert('เข้าสู่ระบบสำเร็จ แต่ดึงข้อมูลล่าสุดจาก Google Sheet ไม่สำเร็จ กรุณากดปุ่ม "🔄 รีเฟรชจาก Google Sheet" อีกครั้ง');
+          }
         })
         .finally(() => showLoading(false));
     } else {
-      const pinContainer = document.getElementById('pin-boxes-container');
-      if (pinContainer) {
-        pinContainer.classList.add('animate-bounce');
-        setTimeout(() => pinContainer.classList.remove('animate-bounce'), 600);
+      const msg = (result && result.message) || 'ไม่สามารถตรวจสอบรหัส PIN ได้';
+      const isWrongPin = (result && result.code === 'invalid_pin') || msg.indexOf('รหัส PIN ไม่ถูกต้อง') !== -1;
+      const isServerLocked = (result && result.code === 'pin_locked') || msg.indexOf('ล็อก') !== -1;
+
+      if (isWrongPin || isServerLocked) {
+        const pinContainer = document.getElementById('pin-boxes-container');
+        if (pinContainer) {
+          pinContainer.classList.add('animate-bounce');
+          setTimeout(() => pinContainer.classList.remove('animate-bounce'), 600);
+        }
       }
 
-      pinFailCount += 1;
-      if (pinFailCount >= 5) {
-        pinLockedUntil = Date.now() + 30000;
-        pinFailCount = 0;
-        const tick = () => {
-          const secs = remainingLockSeconds();
-          if (secs > 0) {
-            setPinStatus(`กรอกผิดหลายครั้งเกินไป กรุณารออีก ${secs} วินาที`);
-            setTimeout(tick, 1000);
-          } else {
-            setPinStatus('');
-          }
-        };
-        tick();
+      if (isWrongPin) {
+        pinFailCount += 1;
+        if (pinFailCount >= 5) {
+          pinLockedUntil = Date.now() + 30000;
+          pinFailCount = 0;
+          const tick = () => {
+            const secs = remainingLockSeconds();
+            if (secs > 0) {
+              setPinStatus(`กรอกผิดหลายครั้งเกินไป กรุณารออีก ${secs} วินาที`);
+              setTimeout(tick, 1000);
+            } else {
+              setPinStatus('');
+            }
+          };
+          tick();
+        } else {
+          setPinStatus('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+        }
       } else {
-        setPinStatus((result && result.message && result.message.indexOf('ล็อก') !== -1) ? result.message : 'รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+        setPinStatus(msg);
       }
     }
   }
@@ -255,10 +269,14 @@ function setupPinLock() {
 
   window.addEventListener('keydown', (e) => {
     if (!isAuthenticated) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key >= '0' && e.key <= '9') {
         handleKey(e.key);
       } else if (e.key === 'Backspace') {
+        e.preventDefault();
         handleKey('BACK');
+      } else if (e.key === 'Delete' || e.key === 'Escape') {
+        handleKey('CLEAR');
       }
     }
   });
@@ -293,6 +311,10 @@ function clearCachedAdminData_() {
   calendarEvents = [];
   try { localStorage.removeItem(STORAGE_KEYS.APPLICANTS); } catch (e) { /* ignore */ }
   try { localStorage.removeItem(STORAGE_KEYS.CALENDAR_EVENTS); } catch (e) { /* ignore */ }
+  closeEventModal();
+  closePdfPreviewModal();
+  document.getElementById('notif-dropdown')?.classList.add('hidden');
+  updateLastSyncDisplay(false);
   renderApplicantsTable();
   renderCalendar();
   updateNotificationsUI();
@@ -300,7 +322,16 @@ function clearCachedAdminData_() {
 
 function updateManagerNameDisplay() {
   const el = document.getElementById('current-manager-name');
-  if (el) el.textContent = currentManagerName ? `👤 ${currentManagerName}` : '';
+  if (!el) return;
+  if (currentManagerName) {
+    el.textContent = `👤 ${currentManagerName}`;
+    el.classList.remove('hidden');
+    el.classList.add('sm:inline');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+    el.classList.remove('sm:inline');
+  }
 }
 
 function escJsAttr(str) {
@@ -367,14 +398,20 @@ function renderCalendar() {
       const dayDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const dayEvents = calendarEvents.filter(e => normalizeEventDateStr(e) === dayDateStr);
       const hasEvent = dayEvents.length > 0;
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const isToday = dayDateStr === todayStr;
 
-      cell.className = `cal-day-cell p-2 border border-gray-200 text-center flex flex-col justify-between rounded-lg ${
+      cell.className = `cal-day-cell p-1.5 sm:p-2 border border-gray-200 text-center flex flex-col justify-between rounded-xl ${
         hasEvent ? 'cal-has-event' : 'hover:bg-blue-50 cursor-pointer'
-      }`;
+      }${isToday ? ' cal-today' : ''}`;
 
       cell.innerHTML = `
-        <span class="text-sm font-semibold">${day}</span>
-        ${hasEvent ? `<span class="text-[10px] truncate block text-blue-800 bg-blue-100 rounded px-1 mt-1 font-medium">${escapeHtml(dayEvents[0].title)}</span>` : ''}
+        <div class="flex items-center justify-between w-full">
+          <span class="text-xs sm:text-sm font-semibold ${isToday ? 'text-slate-900 underline decoration-sky-500 decoration-2 underline-offset-2' : ''}">${day}</span>
+          ${dayEvents.length > 1 ? `<span class="text-[9px] font-bold bg-sky-600 text-white rounded-full px-1.5 leading-tight">${dayEvents.length}</span>` : ''}
+        </div>
+        ${hasEvent ? `<span class="text-[10px] truncate block text-blue-900 bg-blue-100/90 rounded px-1 mt-1 font-medium">${escapeHtml(dayEvents[0].title)}</span>` : ''}
       `;
 
       cell.addEventListener('click', () => {
@@ -462,6 +499,7 @@ function openDateEventModal(dateStr, events) {
         <div class="font-bold text-sm text-sky-900">${escapeHtml(e.title)}</div>
         <div class="text-xs text-gray-700 mt-1"><strong>ผู้รับผิดชอบ:</strong> ${escapeHtml(e.responsible)}</div>
         ${e.location ? `<div class="text-xs text-gray-700"><strong>สถานที่:</strong> ${escapeHtml(e.location)}</div>` : ''}
+        ${e.details ? `<div class="text-xs text-gray-600 mt-0.5"><strong>รายละเอียด:</strong> ${escapeHtml(e.details)}</div>` : ''}
       </div>
     `).join('');
   } else {
@@ -493,9 +531,9 @@ function openDateEventModal(dateStr, events) {
 }
 
 async function addNewEvent(dateStr) {
-  const title = document.getElementById('new-evt-title')?.value;
-  const resp = document.getElementById('new-evt-resp')?.value || 'ฝ่ายฝึกอบรม HR Bitwise Group';
-  const loc = document.getElementById('new-evt-loc')?.value || '';
+  const title = (document.getElementById('new-evt-title')?.value || '').trim();
+  const resp = (document.getElementById('new-evt-resp')?.value || '').trim() || 'ฝ่ายฝึกอบรม HR Bitwise Group';
+  const loc = (document.getElementById('new-evt-loc')?.value || '').trim();
 
   if (!title) {
     alert('กรุณากรอกชื่อการดำเนินงาน/กิจกรรม');
@@ -512,7 +550,6 @@ async function addNewEvent(dateStr) {
   };
 
   calendarEvents.push(newEvt);
-  void 0;
   closeEventModal();
   renderCalendar();
   showLoading(true);
@@ -520,17 +557,17 @@ async function addNewEvent(dateStr) {
     const result = await callGasApi(GAS_WEB_APP_URL, { action: 'addEvent', event: newEvt, token: adminSessionToken });
     if (!result || result.status !== 'success') {
       calendarEvents = calendarEvents.filter(e => e.id !== newEvt.id);
-      void 0;
       renderCalendar();
       if (result && result.status === 'unauthorized') {
         forceAdminLogout(result.message || 'เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
       } else {
         alert('บันทึกกิจกรรมลง Google Sheet ไม่สำเร็จ: ' + (result && result.message ? result.message : 'ไม่ทราบสาเหตุ') + '\nกรุณาลองใหม่อีกครั้ง (กิจกรรมนี้ถูกยกเลิกจากปฏิทินแล้ว เนื่องจากบันทึกไม่สำเร็จจริง)');
       }
+    } else if (typeof showToast === 'function') {
+      showToast('บันทึกกิจกรรมลงปฏิทินเรียบร้อยแล้ว', 'success', 3000);
     }
   } catch (err) {
     calendarEvents = calendarEvents.filter(e => e.id !== newEvt.id);
-    void 0;
     renderCalendar();
     alert('เกิดข้อผิดพลาดขณะบันทึกกิจกรรมลง Google Sheet กรุณาลองใหม่อีกครั้ง: ' + err);
   } finally {
@@ -550,6 +587,9 @@ function renderApplicantsTable() {
   const tbody = document.getElementById('applicants-table-body');
   const countBadge = document.getElementById('applicant-total-count');
   const attendedCountBadge = document.getElementById('applicant-attended-count');
+  const pendingCountBadge = document.getElementById('applicant-pending-count');
+  const attendedRateBadge = document.getElementById('applicant-attended-rate');
+  const tabCountBadge = document.getElementById('tab-applicants-badge');
   const searchInput = document.getElementById('applicant-search-input');
   const filterStatus = document.getElementById('applicant-filter-status');
 
@@ -562,6 +602,7 @@ function renderApplicantsTable() {
     const fullName = `${a.title || ''} ${a.firstName || ''} ${a.lastName || ''}`.toLowerCase();
     const termDigits = searchTerm.replace(/\D/g, '');
     const matchSearch = fullName.includes(searchTerm)
+      || (a.id || '').toLowerCase().includes(searchTerm)
       || (a.idCard || '').includes(searchTerm)
       || (termDigits.length >= 3 && ((a.idCard || '').replace(/\D/g, '').includes(termDigits) || formatPhoneNumber(a.phone).replace(/\D/g, '').includes(termDigits)))
       || (a.course || '').toLowerCase().includes(searchTerm);
@@ -571,16 +612,29 @@ function renderApplicantsTable() {
     return matchSearch && matchStatus;
   });
 
-  if (countBadge) countBadge.textContent = applicants.length;
-  if (attendedCountBadge) attendedCountBadge.textContent = applicants.filter(a => a.attended).length;
+  const totalCount = applicants.length;
+  const attendedCount = applicants.filter(a => a.attended).length;
+  const pendingCount = Math.max(0, totalCount - attendedCount);
+  const attendedRate = totalCount > 0 ? Math.round((attendedCount / totalCount) * 100) : 0;
+
+  if (countBadge) countBadge.textContent = totalCount;
+  if (attendedCountBadge) attendedCountBadge.textContent = attendedCount;
+  if (pendingCountBadge) pendingCountBadge.textContent = pendingCount;
+  if (attendedRateBadge) attendedRateBadge.textContent = `${attendedRate}%`;
+  if (tabCountBadge) {
+    tabCountBadge.textContent = totalCount;
+    tabCountBadge.classList.toggle('hidden', totalCount === 0);
+  }
 
   tbody.innerHTML = '';
 
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="px-6 py-10 text-center text-gray-400">
-          ไม่พบข้อมูลผู้สมัครที่ตรงกับเงื่อนไข
+        <td colspan="7" class="px-6 py-12 text-center text-slate-400">
+          <div class="text-2xl mb-1.5">📋</div>
+          <div class="text-sm font-semibold text-slate-500">ไม่พบข้อมูลผู้สมัครที่ตรงกับเงื่อนไข</div>
+          <div class="text-xs text-slate-400 mt-0.5">ลองล้างคำค้นหา หรือกด "ซิงก์ข้อมูลล่าสุด" เพื่อดึงข้อมูลใหม่</div>
         </td>
       </tr>
     `;
@@ -601,8 +655,8 @@ function renderApplicantsTable() {
 
     tr.innerHTML = `
       <td class="px-4 py-3 text-center text-gray-500 font-medium">${index + 1}</td>
-      <td class="px-4 py-3 font-semibold text-gray-900">${escapeHtml(app.firstName)}</td>
-      <td class="px-4 py-3 font-semibold text-gray-900">${escapeHtml(app.lastName)}</td>
+      <td class="px-4 py-3 font-semibold text-gray-900">${escapeHtml(app.firstName) || '-'}</td>
+      <td class="px-4 py-3 font-semibold text-gray-900">${escapeHtml(app.lastName) || '-'}</td>
       <td class="px-4 py-3 text-gray-600 max-w-[200px] truncate" title="${escapeHtml(app.course)}">${escapeHtml(app.course) || '-'}</td>
       <td class="px-4 py-3 text-gray-500">${escapeHtml(formatPhoneNumber(app.phone)) || '-'}</td>
       <td class="px-4 py-3 text-center">${statusBadge}</td>
@@ -619,8 +673,10 @@ function renderApplicantsTable() {
 }
 
 async function toggleAttendance(applicantId) {
+  if (togglingAttendanceIds.has(applicantId)) return;
   const target = applicants.find(a => a.id === applicantId);
   if (!target) return;
+  togglingAttendanceIds.add(applicantId);
   const previousAttended = target.attended;
   target.attended = !target.attended;
   renderApplicantsTable();
@@ -639,11 +695,15 @@ async function toggleAttendance(applicantId) {
       } else {
         alert('อัปเดตสถานะเข้าเรียนลง Google Sheet ไม่สำเร็จ: ' + (result && result.message ? result.message : 'ไม่ทราบสาเหตุ') + '\nสถานะบนหน้าจอถูกย้อนกลับเป็นค่าเดิมแล้ว กรุณาลองใหม่อีกครั้ง');
       }
+    } else if (typeof showToast === 'function') {
+      showToast(`อัปเดตสถานะเป็น "${target.attended ? 'ได้เข้ามาเรียนแล้ว' : 'ยังไม่มา'}" แล้ว`, 'success', 2600);
     }
   } catch (e) {
     target.attended = previousAttended;
     renderApplicantsTable();
     alert('เกิดข้อผิดพลาดขณะอัปเดตสถานะเข้าเรียนลง Google Sheet กรุณาลองใหม่อีกครั้ง: ' + e);
+  } finally {
+    togglingAttendanceIds.delete(applicantId);
   }
 }
 
@@ -663,6 +723,11 @@ async function previewApplicantForm(applicantId) {
     console.warn('ไม่สามารถดึงรูปถ่ายผู้สมัครมาฝังในเอกสารได้ จะแสดงผลเท่าที่มีข้อมูล:', err);
   } finally {
     showLoading(false);
+  }
+
+  if (typeof lastFileFetchStatus !== 'undefined' && lastFileFetchStatus === 'unauthorized') {
+    forceAdminLogout((typeof lastFileFetchError !== 'undefined' && lastFileFetchError) || 'เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
+    return;
   }
 
   const photoWarn = resolvedApp.photoLoadError
@@ -715,12 +780,17 @@ function computeSheetBasedNotifications() {
     .filter(a => !seen.includes(a.id))
     .sort((a, b) => parseSubmittedAtDate(b.submittedAt) - parseSubmittedAtDate(a.submittedAt))
     .slice(0, 20)
-    .map(a => ({
-      applicantId: a.id,
-      title: 'มีผู้สมัครใหม่เข้ามา!',
-      message: `${a.title || ''} ${a.firstName || ''} ${a.lastName || ''} สมัครหลักสูตร ${a.course || '-'}`,
-      time: a.submittedAtDate || a.submittedAt || ''
-    }));
+    .map(a => {
+      const displayName = (a.firstName || a.lastName)
+        ? [a.title, a.firstName, a.lastName].filter(Boolean).join(' ')
+        : (a.id || 'ไม่ระบุชื่อ');
+      return {
+        applicantId: a.id,
+        title: 'มีผู้สมัครใหม่เข้ามา!',
+        message: `${displayName} สมัครหลักสูตร ${a.course || '-'}`,
+        time: a.submittedAtDate || a.submittedAt || ''
+      };
+    });
 }
 
 function updateNotificationsUI() {
@@ -810,8 +880,12 @@ function setupNotifDropdownAutoClose() {
   });
 }
 
-function showLoading(show) {
+function showLoading(show, text) {
   const spinner = document.getElementById('global-spinner-overlay');
+  const textEl = document.getElementById('global-spinner-text');
+  if (textEl) {
+    textEl.textContent = text || 'กำลังประมวลผลข้อมูล...';
+  }
   if (spinner) {
     if (show) {
       spinner.classList.remove('hidden');
@@ -823,14 +897,31 @@ function showLoading(show) {
   }
 }
 
+function updateLastSyncDisplay(synced) {
+  const el = document.getElementById('admin-last-sync');
+  if (!el) return;
+  if (!synced) {
+    el.textContent = 'ซิงก์ล่าสุด: ยังไม่ได้ซิงก์';
+    return;
+  }
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  el.textContent = `ซิงก์ล่าสุด: ${hh}:${mm}:${ss}`;
+}
+
 async function refreshFromSheetButton() {
-  showLoading(true);
+  showLoading(true, 'กำลังดึงข้อมูลล่าสุดจาก Google Sheet...');
   const ok = await syncFromGoogleSheet(GAS_WEB_APP_URL, { silent: false });
   renderApplicantsTable();
   renderCalendar();
   updateNotificationsUI();
   showLoading(false);
-  if (!ok) {
+  if (ok) {
+    updateLastSyncDisplay(true);
+    if (typeof showToast === 'function') showToast(`อัปเดตข้อมูลล่าสุดแล้ว (${applicants.length} รายการ)`, 'success');
+  } else {
     alert('ไม่สามารถดึงข้อมูลล่าสุดจาก Google Sheet ได้ครบถ้วน กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือค่า GAS_WEB_APP_URL ในไฟล์ gs-api.js');
   }
 }

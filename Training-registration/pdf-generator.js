@@ -382,7 +382,14 @@ function buildHtml2CanvasOptions(element, extra) {
     windowWidth: widthPx,
     windowHeight: heightPx,
     scrollX: 0,
-    scrollY: 0
+    scrollY: 0,
+    onclone: (clonedDoc) => {
+      const clonedScratch = clonedDoc.getElementById('pdf-render-scratch');
+      if (clonedScratch) {
+        clonedScratch.style.opacity = '1';
+        clonedScratch.style.zIndex = '1';
+      }
+    }
   }, extra || {});
 }
 
@@ -399,7 +406,9 @@ async function resolveApplicantPhotoForRender(applicantData) {
   const webAppUrl = (typeof getGasWebAppUrl === 'function' ? getGasWebAppUrl() : '') || (typeof GAS_WEB_APP_URL !== 'undefined' ? GAS_WEB_APP_URL : '');
 
   if (!d.photoUrl) {
-    d.photoLoadError = 'ไม่พบลิงก์รูปถ่ายในข้อมูลผู้สมัคร (การอัปโหลดรูปขึ้น Google Drive ไม่สำเร็จตอนสมัคร)';
+    if (d.hasPhoto !== false) {
+      d.photoLoadError = 'ไม่พบลิงก์รูปถ่ายในข้อมูลผู้สมัคร (การอัปโหลดรูปขึ้น Google Drive ไม่สำเร็จตอนสมัคร)';
+    }
     return d;
   }
 
@@ -416,6 +425,8 @@ async function resolveApplicantPhotoForRender(applicantData) {
         } else {
           d.photoLoadError = (typeof lastFileFetchError !== 'undefined' && lastFileFetchError) || 'ดึงรูปจาก Google Drive ไม่สำเร็จ';
         }
+      } else {
+        d.photoLoadError = 'รูปแบบลิงก์รูปถ่ายไม่ถูกต้อง (ไม่พบ File ID)';
       }
     } catch (err) {
       console.warn('ไม่สามารถดึงรูปถ่ายจาก Google Drive มาฝังใน PDF ได้ จะลองใช้ลิงก์ตรงแทน (อาจไม่ขึ้นรูปใน PDF):', err);
@@ -527,6 +538,8 @@ async function buildApplicantPdf(applicantData) {
   if (!scratch) throw new Error('ไม่พบพื้นที่สร้าง PDF ชั่วคราว (#pdf-render-scratch)');
 
   const dataForRender = await resolveApplicantPhotoForRender(applicantData);
+  const prevX = window.scrollX;
+  const prevY = window.scrollY;
   window.scrollTo(0, 0);
 
   scratch.innerHTML = renderOfficialFormHTML(dataForRender);
@@ -539,6 +552,7 @@ async function buildApplicantPdf(applicantData) {
     return await renderElementToA4Pdf(element);
   } finally {
     scratch.innerHTML = '';
+    window.scrollTo(prevX, prevY);
   }
 }
 
@@ -548,11 +562,13 @@ function safeFileNamePart(s) {
 
 async function downloadApplicantPDF(applicantData) {
   const a = applicantData || {};
-  if (typeof showLoading === 'function') showLoading(true);
+  if (typeof showLoading === 'function') showLoading(true, 'กำลังสร้างเอกสาร PDF ขนาด A4...');
   try {
     const pdf = await buildApplicantPdf(a);
-    const name = `ใบสมัคร_${safeFileNamePart(a.firstName) || 'applicant'}_${safeFileNamePart(a.lastName)}.pdf`;
+    const nameParts = [safeFileNamePart(a.firstName) || 'applicant', safeFileNamePart(a.lastName)].filter(Boolean);
+    const name = `ใบสมัคร_${nameParts.join('_')}.pdf`;
     pdf.save(name);
+    if (typeof showToast === 'function') showToast('ดาวน์โหลดเอกสาร PDF เรียบร้อยแล้ว', 'success', 3000);
   } catch (err) {
     console.error(err);
     alert('เกิดข้อผิดพลาดขณะสร้างไฟล์ PDF: ' + (err && err.message ? err.message : err));
@@ -573,11 +589,12 @@ async function saveApplicantPdfToDrive(applicantData) {
     return;
   }
 
-  if (typeof showLoading === 'function') showLoading(true);
+  if (typeof showLoading === 'function') showLoading(true, 'กำลังสร้าง PDF และอัปโหลดลง Google Drive...');
   try {
     const pdf = await buildApplicantPdf(a);
     const pdfDataUri = pdf.output('datauristring');
-    const fileName = `ใบสมัคร_${safeFileNamePart(a.firstName) || 'applicant'}_${safeFileNamePart(a.lastName)}_${a.id || Date.now()}.pdf`;
+    const nameParts = [safeFileNamePart(a.firstName) || 'applicant', safeFileNamePart(a.lastName), a.id || Date.now()].filter(Boolean);
+    const fileName = `ใบสมัคร_${nameParts.join('_')}.pdf`;
 
     const result = await callGasApi(webAppUrl, {
       action: 'savePdfToDrive',
@@ -587,6 +604,7 @@ async function saveApplicantPdfToDrive(applicantData) {
     }, 60000);
 
     if (result && result.status === 'success') {
+      if (typeof showToast === 'function') showToast('บันทึก PDF ลง Google Drive สำเร็จแล้ว', 'success', 3500);
       alert('บันทึก PDF ลง Google Drive สำเร็จ!' + (result.url ? '\nลิงก์ไฟล์ (เปิดได้เฉพาะผู้ดูแลที่มีสิทธิ์): ' + result.url : ''));
     } else {
       alert('ไม่สามารถบันทึกลง Google Drive ได้: ' + (result && result.message ? result.message : 'ไม่ทราบสาเหตุ'));

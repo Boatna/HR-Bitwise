@@ -32,49 +32,82 @@
     }
   </script>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sarabun min-h-screen flex flex-col antialiased">
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-auto min-h-[64px] py-2 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <img src="assets/BW-HR.png" alt="HR Bitwise Logo" class="h-10 w-10 object-contain rounded-full shadow-sm" onerror="this.src='assets/dsd-logo.png';">
-        <div>
-          <div class="font-bold text-slate-900 text-sm sm:text-base leading-tight">ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์</div>
-          <div class="text-[11px] text-sky-700 font-medium">ร่วมกับ กรมพัฒนาฝีมือแรงงาน กระทรวงแรงงาน</div>
+<body class="text-slate-800 font-sarabun min-h-screen flex flex-col antialiased">
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-auto min-h-[68px] py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <img src="assets/BW-HR.png" alt="HR Bitwise Logo" class="h-10 w-10 object-contain rounded-full ring-1 ring-slate-200 bg-white p-0.5 shadow-sm" onerror="this.src='assets/dsd-logo.png';">
+          <img src="assets/dsd-logo.png" alt="DSD Logo" class="hidden sm:block h-9 w-9 object-contain rounded-full ring-1 ring-slate-200 bg-white p-0.5 shadow-sm" onerror="this.style.display='none';">
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate">ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์</div>
+          <div class="text-[11px] text-sky-700 font-medium truncate">ร่วมกับ กรมพัฒนาฝีมือแรงงาน กระทรวงแรงงาน</div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> เปิดรับสมัครออนไลน์
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="hidden xs:inline">เปิดรับสมัคร</span>ออนไลน์
         </span>
       </div>
-
     </div>
   </header>
-  <main class="flex-grow max-w-5xl mx-auto w-full px-4 sm:px-6 py-8">
+  <main class="flex-grow max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8">
     <section id="registration-section" class="space-y-6">
-      <div class="bg-gradient-to-r from-sky-600 via-blue-700 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
-        <div class="relative z-10">
-          <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold tracking-wide mb-3">
-            <span>🏛️</span> กรมพัฒนาฝีมือแรงงาน กระทรวงแรงงาน
+      <div class="bg-gradient-to-br from-slate-900 via-blue-900 to-sky-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-slate-900/10 relative overflow-hidden border border-white/10">
+        <div class="absolute -right-12 -top-12 w-64 h-64 rounded-full bg-sky-400/15 blur-2xl pointer-events-none"></div>
+        <div class="absolute -left-10 -bottom-16 w-56 h-56 rounded-full bg-blue-400/15 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
+              <span>🏛️</span> กรมพัฒนาฝีมือแรงงาน กระทรวงแรงงาน
+            </span>
+            <span class="inline-flex items-center gap-1.5 bg-sky-400/20 border border-sky-300/30 text-sky-100 px-3 py-1 rounded-full text-xs font-medium">
+              แบบฟอร์มอิเล็กทรอนิกส์มาตรฐาน กพร.
+            </span>
           </div>
-          <h1 class="text-xl sm:text-2xl md:text-3xl font-bold leading-snug">
-            ใบสมัครเข้ารับการฝึกอบรมฝีมือแรงงาน / ทดสอบมาตรฐานฝีมือแรงงาน
-          </h1>
-          <p class="text-sky-100 text-xs sm:text-sm mt-2 max-w-2xl">
-            โครงการพัฒนาทักษะและยกระดับมาตรฐานฝีมือแรงงาน โดยกลุ่ม ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์ ร่วมส่งเสริมศักยภาพแรงงานสู่สากล
-          </p>
+          <div>
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold leading-snug tracking-tight">
+              ใบสมัครเข้ารับการฝึกอบรมฝีมือแรงงาน / ทดสอบมาตรฐานฝีมือแรงงาน
+            </h1>
+            <p class="text-sky-100/90 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed">
+              โครงการพัฒนาทักษะและยกระดับมาตรฐานฝีมือแรงงาน โดยศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์ บันทึกข้อมูลเข้าสู่ระบบทะเบียนและพิมพ์เอกสาร A4 ได้ทันที
+            </p>
+          </div>
+          <nav aria-label="หัวข้อแบบฟอร์ม" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+            <a href="#sec-training" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-400/30 text-white font-bold flex items-center justify-center text-[11px]">1</span>
+              <span class="truncate">ข้อมูลการฝึกอบรม</span>
+            </a>
+            <a href="#sec-personal" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-400/30 text-white font-bold flex items-center justify-center text-[11px]">2</span>
+              <span class="truncate">ข้อมูลส่วนบุคคล</span>
+            </a>
+            <a href="#sec-employment" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-400/30 text-white font-bold flex items-center justify-center text-[11px]">3</span>
+              <span class="truncate">สถานภาพแรงงาน</span>
+            </a>
+            <a href="#sec-consent" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-400/30 text-white font-bold flex items-center justify-center text-[11px]">4</span>
+              <span class="truncate">ยืนยัน & ส่งใบสมัคร</span>
+            </a>
+          </nav>
         </div>
       </div>
       <form id="registration-form" class="space-y-6">
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 mb-5 flex items-center gap-2">
-            <span class="w-2.5 h-6 bg-sky-500 rounded-full inline-block"></span>
-            ข้อมูลการสมัคร
-          </h2>
+        <div id="sec-training" class="form-card p-6 sm:p-8 scroll-mt-20">
+          <div class="border-b border-slate-100 pb-4 mb-6 flex items-center justify-between gap-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-3">
+              <span class="section-badge">01</span>
+              <span>ข้อมูลการสมัครและหลักสูตร</span>
+            </h2>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">ส่วนที่ 1 จาก 4</span>
+          </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div class="md:col-span-2">
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">หน่วยงานที่รับสมัคร <span class="text-rose-500">*</span></label>
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">หน่วยงานที่รับสมัคร</label>
               <select id="agency" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
                 <option value="ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์">ศูนย์ทดสอบมาตรฐานฝีมือแรงงาน ทาซากิ เทรนนิ่ง เซ็นเตอร์</option>
                 <option value="สถาบันพัฒนาฝีมือแรงงาน">สถาบันพัฒนาฝีมือแรงงาน (สพร.)</option>
@@ -85,19 +118,19 @@
             <div class="md:col-span-2">
               <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-2">วัตถุประสงค์การฝึกอบรม (เลือกได้มากกว่า 1 ข้อ)</label>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50 transition">
+                <label class="choice-card flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50/70">
                   <input type="checkbox" name="objectives" value="ฝึกเตรียมเข้าทำงาน" class="rounded text-sky-600 focus:ring-sky-500">
                   <span>ฝึกเตรียมเข้าทำงาน</span>
                 </label>
-                <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50 transition">
+                <label class="choice-card flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50/70">
                   <input type="checkbox" name="objectives" value="ฝึกยกระดับฝีมือแรงงาน" class="rounded text-sky-600 focus:ring-sky-500" checked>
                   <span>ฝึกยกระดับฝีมือแรงงาน</span>
                 </label>
-                <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50 transition">
+                <label class="choice-card flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50/70">
                   <input type="checkbox" name="objectives" value="ฝึกอาชีพเสริม" class="rounded text-sky-600 focus:ring-sky-500">
                   <span>ฝึกอาชีพเสริม</span>
                 </label>
-                <label class="flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50 transition">
+                <label class="choice-card flex items-center gap-2 text-xs sm:text-sm text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50/70">
                   <input type="checkbox" name="objectives" value="ฝึกคนครัวบนเรือ" class="rounded text-sky-600 focus:ring-sky-500">
                   <span>ฝึกคนครัวบนเรือ</span>
                 </label>
@@ -113,17 +146,17 @@
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">หลักสูตร (ฝึกอบรม) <span class="text-rose-500">*</span></label>
-              <input type="text" id="course" required placeholder="เช่น ช่างเครื่องปรับอากาศในบ้านและการพาณิชย์ขนาดเล็ก" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">หลักสูตร (ฝึกอบรม)</label>
+              <input type="text" id="course" placeholder="เช่น ช่างเครื่องปรับอากาศในบ้านและการพาณิชย์ขนาดเล็ก" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">จำนวนชั่วโมงฝึก (ชั่วโมง) <span class="text-rose-500">*</span></label>
-              <input type="number" id="trainingHours" required min="1" placeholder="เช่น 30" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">จำนวนชั่วโมงฝึก (ชั่วโมง)</label>
+              <input type="number" id="trainingHours" min="1" placeholder="เช่น 30" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สาขา (ทดสอบ) <span class="text-rose-500">*</span></label>
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สาขา (ทดสอบ)</label>
               <select id="branch" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
                 <option value="ช่างเครื่องปรับอากาศในบ้านและการพาณิชย์ขนาดเล็ก">ช่างเครื่องปรับอากาศในบ้านและการพาณิชย์ขนาดเล็ก</option>
                 <option value="ช่างไฟฟ้าภายในอาคาร">ช่างไฟฟ้าภายในอาคาร</option>
@@ -170,8 +203,8 @@
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วันที่เริ่มการฝึกอบรม <span class="text-rose-500">*</span></label>
-              <input type="date" id="startDate" required class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วันที่เริ่มการฝึกอบรม</label>
+              <input type="date" id="startDate" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
@@ -181,16 +214,19 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 mb-5 flex items-center gap-2">
-            <span class="w-2.5 h-6 bg-sky-500 rounded-full inline-block"></span>
-            ข้อมูลส่วนบุคคล (Personal Information)
-          </h2>
+        <div id="sec-personal" class="form-card p-6 sm:p-8 scroll-mt-20">
+          <div class="border-b border-slate-100 pb-4 mb-6 flex items-center justify-between gap-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-3">
+              <span class="section-badge">02</span>
+              <span>ข้อมูลส่วนบุคคล (Personal Information)</span>
+            </h2>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">ส่วนที่ 2 จาก 4</span>
+          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">คำนำหน้า <span class="text-rose-500">*</span></label>
-              <select id="title" required class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">คำนำหน้า</label>
+              <select id="title" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
                 <option value="นาย">นาย</option>
                 <option value="นาง">นาง</option>
                 <option value="นางสาว">นางสาว</option>
@@ -198,18 +234,18 @@
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">ชื่อ (ภาษาไทย) <span class="text-rose-500">*</span></label>
-              <input type="text" id="firstName" required placeholder="เช่น สมเกียรติ" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">ชื่อ (ภาษาไทย)</label>
+              <input type="text" id="firstName" placeholder="เช่น สมเกียรติ" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">นามสกุล (ภาษาไทย) <span class="text-rose-500">*</span></label>
-              <input type="text" id="lastName" required placeholder="เช่น มั่นคง" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">นามสกุล (ภาษาไทย)</label>
+              <input type="text" id="lastName" placeholder="เช่น มั่นคง" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เพศ <span class="text-rose-500">*</span></label>
-              <select id="gender" required class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เพศ</label>
+              <select id="gender" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-slate-50/50">
                 <option value="ชาย">ชาย</option>
                 <option value="หญิง">หญิง</option>
                 <option value="ไม่ระบุ">ไม่ระบุ</option>
@@ -217,28 +253,28 @@
             </div>
 
             <div class="sm:col-span-2">
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">ชื่อ-นามสกุล ภาษาอังกฤษ <span class="text-rose-500">*</span></label>
-              <input type="text" id="fullNameEn" required placeholder="เช่น Somkiat Munkhong" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">ชื่อ-นามสกุล ภาษาอังกฤษ</label>
+              <input type="text" id="fullNameEn" placeholder="เช่น Somkiat Munkhong" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เลขประจำตัวประชาชน (13 หลัก) <span class="text-rose-500">*</span></label>
-              <input type="text" id="idCard" required maxlength="17" inputmode="numeric" autocomplete="off" placeholder="x-xxxx-xxxxx-xx-x" class="w-full text-sm font-mono rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เลขประจำตัวประชาชน (13 หลัก)</label>
+              <input type="text" id="idCard" maxlength="17" inputmode="numeric" autocomplete="off" placeholder="x-xxxx-xxxxx-xx-x" class="w-full text-sm font-mono rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สัญชาติ <span class="text-rose-500">*</span></label>
-              <input type="text" id="nationality" required value="ไทย" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สัญชาติ</label>
+              <input type="text" id="nationality" value="ไทย" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วัน/เดือน/ปีเกิด <span class="text-rose-500">*</span></label>
-              <input type="date" id="birthDate" required class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วัน/เดือน/ปีเกิด</label>
+              <input type="date" id="birthDate" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เบอร์โทรศัพท์ <span class="text-rose-500">*</span></label>
-              <input type="tel" id="phone" required placeholder="08x-xxx-xxxx" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">เบอร์โทรศัพท์</label>
+              <input type="tel" id="phone" placeholder="08x-xxx-xxxx" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
             </div>
 
             <div class="sm:col-span-2">
@@ -250,8 +286,8 @@
             <h3 class="text-xs sm:text-sm font-bold text-slate-800 mb-4">🏠 ที่อยู่ตามทะเบียนบ้าน / ตามบัตรประชาชน</h3>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่ <span class="text-rose-500">*</span></label>
-                <input type="text" id="addressNo" required placeholder="เช่น 99/5" class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่</label>
+                <input type="text" id="addressNo" placeholder="เช่น 99/5" class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">หมู่</label>
@@ -267,37 +303,37 @@
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">จังหวัด <span class="text-rose-500">*</span></label>
-                <select id="address-province" required class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2 bg-slate-50/50">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">จังหวัด</label>
+                <select id="address-province" class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2 bg-slate-50/50">
                   <option value="">-- เลือกจังหวัด --</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">เขต/อำเภอ <span class="text-rose-500">*</span></label>
-                <input type="text" id="address-district" list="district-options" required
+                <label class="block text-xs font-semibold text-slate-600 mb-1">เขต/อำเภอ</label>
+                <input type="text" id="address-district" list="district-options"
                        placeholder="พิมพ์หรือเลือกเขต/อำเภอ"
                        class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2 bg-slate-50/50">
                 <datalist id="district-options"></datalist>
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">แขวง/ตำบล <span class="text-rose-500">*</span></label>
-                <input type="text" id="address-subdistrict" list="subdistrict-options" required
+                <label class="block text-xs font-semibold text-slate-600 mb-1">แขวง/ตำบล</label>
+                <input type="text" id="address-subdistrict" list="subdistrict-options"
                        placeholder="พิมพ์หรือเลือกแขวง/ตำบล"
                        class="w-full text-sm rounded-xl border border-slate-300 px-3 py-2 bg-slate-50/50">
                 <datalist id="subdistrict-options"></datalist>
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสไปรษณีย์ <span class="text-rose-500">*</span></label>
-                <input type="text" id="address-zipcode" required maxlength="5" inputmode="numeric" placeholder="10xxx" class="w-full text-sm font-mono rounded-xl border border-slate-300 px-3 py-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสไปรษณีย์</label>
+                <input type="text" id="address-zipcode" maxlength="5" inputmode="numeric" placeholder="10xxx" class="w-full text-sm font-mono rounded-xl border border-slate-300 px-3 py-2">
               </div>
             </div>
           </div>
           <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วุฒิการศึกษาสูงสุด <span class="text-rose-500">*</span></label>
-              <select id="education" required class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 bg-slate-50/50">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">วุฒิการศึกษาสูงสุด</label>
+              <select id="education" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 bg-slate-50/50">
                 <option value="ประถมศึกษา">ประถมศึกษา</option>
                 <option value="มัธยมต้น">มัธยมต้น</option>
                 <option value="มัธยมปลาย">มัธยมปลาย</option>
@@ -310,12 +346,12 @@
             </div>
 
             <div>
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สาขาที่เรียน <span class="text-rose-500">*</span></label>
-              <input type="text" id="educationMajor" required placeholder="เช่น ช่างไฟฟ้า / เครื่องทำความเย็น" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5">
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">สาขาที่เรียน</label>
+              <input type="text" id="educationMajor" placeholder="เช่น ช่างไฟฟ้า / เครื่องทำความเย็น" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5">
             </div>
 
             <div class="sm:col-span-2">
-              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-2">สภาพร่างกาย <span class="text-rose-500">*</span></label>
+              <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-2">สภาพร่างกาย</label>
               <div class="flex items-center gap-6 mb-3">
                 <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                   <input type="checkbox" id="body-normal" value="ปกติ" checked class="rounded text-sky-600">
@@ -342,67 +378,93 @@
             </div>
           </div>
           <div class="mt-6 pt-5 border-t border-slate-100">
-            <h3 class="text-xs sm:text-sm font-bold text-slate-800 mb-3">แนบเอกสารและรูปถ่ายประกอบการสมัคร</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-800">📎 แนบเอกสารและรูปถ่ายประกอบการสมัคร</h3>
+              <span class="text-[11px] text-slate-500">รองรับไฟล์ JPG, PNG, WEBP หรือ PDF (สูงสุด 10 MB/ไฟล์)</span>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                <div class="text-xs font-semibold text-slate-700 mb-1">ภาพถ่ายหน้าตรง <span class="text-rose-500">*</span></div>
-                <label for="filePhoto" class="cursor-pointer inline-block text-xs bg-sky-600 hover:bg-sky-700 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">
+              <div class="upload-dropzone rounded-2xl p-4 text-center flex flex-col items-center justify-between gap-2">
+                <div>
+                  <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base">🪪</div>
+                  <div class="text-xs font-bold text-slate-800">ภาพถ่ายหน้าตรง</div>
+                  <div class="text-[10px] text-slate-400">รูปภาพ JPG / PNG</div>
+                </div>
+                <label for="filePhoto" class="cursor-pointer inline-flex items-center gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3.5 py-1.5 rounded-lg shadow-sm transition">
                   เลือกไฟล์รูปภาพ
                 </label>
                 <input type="file" id="filePhoto" accept="image/*" class="hidden">
-                <div id="filePhotoLabel" class="text-[11px] text-slate-400 mt-1 truncate">ยังไม่ได้เลือกไฟล์</div>
+                <div id="filePhotoLabel" class="text-[11px] text-slate-400 truncate w-full">ยังไม่ได้เลือกไฟล์</div>
               </div>
 
-              <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                <div class="text-xs font-semibold text-slate-700 mb-1">บัตรประชาชน (ด้านหน้าเท่านั้น) <span class="text-rose-500">*</span></div>
-                <label for="fileIdCard" class="cursor-pointer inline-block text-xs bg-sky-600 hover:bg-sky-700 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">
+              <div class="upload-dropzone rounded-2xl p-4 text-center flex flex-col items-center justify-between gap-2">
+                <div>
+                  <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base">🪪</div>
+                  <div class="text-xs font-bold text-slate-800">บัตรประชาชน (ด้านหน้าเท่านั้น)</div>
+                  <div class="text-[10px] text-slate-400">รูปภาพ หรือ PDF</div>
+                </div>
+                <label for="fileIdCard" class="cursor-pointer inline-flex items-center gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3.5 py-1.5 rounded-lg shadow-sm transition">
                   เลือกไฟล์บัตรประชาชน
                 </label>
                 <input type="file" id="fileIdCard" accept="image/*,application/pdf" class="hidden">
-                <div id="fileIdCardLabel" class="text-[11px] text-slate-400 mt-1 truncate">ยังไม่ได้เลือกไฟล์</div>
+                <div id="fileIdCardLabel" class="text-[11px] text-slate-400 truncate w-full">ยังไม่ได้เลือกไฟล์</div>
               </div>
 
-              <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                <div class="text-xs font-semibold text-slate-700 mb-1">วุฒิการศึกษา <span class="text-rose-500">*</span></div>
-                <label for="fileEdu" class="cursor-pointer inline-block text-xs bg-sky-600 hover:bg-sky-700 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">
+              <div class="upload-dropzone rounded-2xl p-4 text-center flex flex-col items-center justify-between gap-2">
+                <div>
+                  <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-base">🎓</div>
+                  <div class="text-xs font-bold text-slate-800">วุฒิการศึกษา</div>
+                  <div class="text-[10px] text-slate-400">รูปภาพ หรือ PDF</div>
+                </div>
+                <label for="fileEdu" class="cursor-pointer inline-flex items-center gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3.5 py-1.5 rounded-lg shadow-sm transition">
                   เลือกไฟล์วุฒิ
                 </label>
                 <input type="file" id="fileEdu" accept="image/*,application/pdf" class="hidden">
-                <div id="fileEduLabel" class="text-[11px] text-slate-400 mt-1 truncate">ยังไม่ได้เลือกไฟล์</div>
+                <div id="fileEduLabel" class="text-[11px] text-slate-400 truncate w-full">ยังไม่ได้เลือกไฟล์</div>
               </div>
 
-              <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                <div class="text-xs font-semibold text-slate-700 mb-1">วุฒิการศึกษา (ทรานสคริปต์)</div>
-                <label for="fileTranscript" class="cursor-pointer inline-block text-xs bg-slate-700 hover:bg-slate-800 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">
+              <div class="upload-dropzone rounded-2xl p-4 text-center flex flex-col items-center justify-between gap-2">
+                <div>
+                  <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-base">📄</div>
+                  <div class="text-xs font-bold text-slate-800">วุฒิการศึกษา (ทรานสคริปต์)</div>
+                  <div class="text-[10px] text-slate-400">ถ้ามี • รูปภาพ หรือ PDF</div>
+                </div>
+                <label for="fileTranscript" class="cursor-pointer inline-flex items-center gap-1.5 text-xs bg-slate-700 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-lg shadow-sm transition">
                   เลือกไฟล์ทรานสคริปต์
                 </label>
                 <input type="file" id="fileTranscript" accept="image/*,application/pdf" class="hidden">
-                <div id="fileTranscriptLabel" class="text-[11px] text-slate-400 mt-1 truncate">ยังไม่ได้เลือกไฟล์</div>
+                <div id="fileTranscriptLabel" class="text-[11px] text-slate-400 truncate w-full">ยังไม่ได้เลือกไฟล์</div>
               </div>
 
-              <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50 hover:bg-slate-50 transition">
-                <div class="text-xs font-semibold text-slate-700 mb-1">ใบรับรองการทำงาน (ถ้ามี)</div>
-                <label for="fileWorkCert" class="cursor-pointer inline-block text-xs bg-slate-700 hover:bg-slate-800 text-white font-medium px-3 py-1.5 rounded-lg shadow-sm">
+              <div class="upload-dropzone rounded-2xl p-4 text-center flex flex-col items-center justify-between gap-2">
+                <div>
+                  <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-base">💼</div>
+                  <div class="text-xs font-bold text-slate-800">ใบรับรองการทำงาน</div>
+                  <div class="text-[10px] text-slate-400">ถ้ามี • รูปภาพ หรือ PDF</div>
+                </div>
+                <label for="fileWorkCert" class="cursor-pointer inline-flex items-center gap-1.5 text-xs bg-slate-700 hover:bg-slate-800 text-white font-semibold px-3.5 py-1.5 rounded-lg shadow-sm transition">
                   เลือกใบรับรองงาน
                 </label>
                 <input type="file" id="fileWorkCert" accept="image/*,application/pdf" class="hidden">
-                <div id="fileWorkCertLabel" class="text-[11px] text-slate-400 mt-1 truncate">ยังไม่ได้เลือกไฟล์</div>
+                <div id="fileWorkCertLabel" class="text-[11px] text-slate-400 truncate w-full">ยังไม่ได้เลือกไฟล์</div>
               </div>
             </div>
           </div>
         </div>
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 mb-5 flex items-center gap-2">
-            <span class="w-2.5 h-6 bg-sky-500 rounded-full inline-block"></span>
-            สถานภาพแรงงาน
-          </h2>
+        <div id="sec-employment" class="form-card p-6 sm:p-8 scroll-mt-20">
+          <div class="border-b border-slate-100 pb-4 mb-6 flex items-center justify-between gap-3">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-3">
+              <span class="section-badge">03</span>
+              <span>สถานภาพแรงงาน</span>
+            </h2>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">ส่วนที่ 3 จาก 4</span>
+          </div>
 
-          <div class="flex flex-wrap items-center gap-6 mb-6 p-4 bg-slate-50 rounded-xl border border-slate-200">
-            <label class="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+            <label class="choice-card flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 cursor-pointer">
               <input type="radio" name="empStatusChoice" id="emp-working" value="working" checked class="w-4 h-4 text-sky-600 focus:ring-sky-500">
               <span>1. ทำงาน (กรอกรายละเอียดข้อ 2.1 ด้านล่าง)</span>
             </label>
-            <label class="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer">
+            <label class="choice-card flex items-center gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 cursor-pointer">
               <input type="radio" name="empStatusChoice" id="emp-unemployed" value="unemployed" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
               <span>2. ไม่ทำงาน หรือ ว่างงาน (กรอกรายละเอียดข้อ 2.2 ด้านล่าง)</span>
             </label>
@@ -412,7 +474,7 @@
             <h3 class="text-sm font-bold text-sky-900">2.1 รายละเอียดสำหรับผู้มีงานทำ</h3>
             
             <div class="space-y-3">
-              <label class="block text-xs font-semibold text-slate-700">ประเภทหน่วยงานที่สังกัด <span class="text-rose-500">*</span></label>
+              <label class="block text-xs font-semibold text-slate-700">ประเภทหน่วยงานที่สังกัด</label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
                 <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
                   <input type="radio" name="workSector" value="private" checked class="text-sky-600">
@@ -517,7 +579,7 @@
           <div id="section-2-2" class="hidden space-y-4 border-l-4 border-amber-500 pl-4 py-1">
             <h3 class="text-sm font-bold text-amber-900">2.2 รายละเอียดสำหรับผู้ที่ไม่มีงานทำ / ว่างงาน</h3>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1.5">สถานภาพปัจจุบัน <span class="text-rose-500">*</span></label>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">สถานภาพปัจจุบัน</label>
               <select id="unemployedReason" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 bg-slate-50/50">
                 <option value="อยู่ระหว่างหางาน">อยู่ระหว่างหางาน</option>
                 <option value="นักเรียน/นักศึกษา">นักเรียน/นักศึกษา</option>
@@ -531,12 +593,16 @@
           </div>
 
         </div>
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
+        <div id="sec-consent" class="form-card p-6 sm:p-8 space-y-6 scroll-mt-20">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
-              <span class="w-2.5 h-6 bg-sky-500 rounded-full inline-block"></span>
-              3. แหล่งที่ทราบการฝึกอบรม
-            </h2>
+            <div class="border-b border-slate-100 pb-4 mb-5 flex items-center justify-between gap-3">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-3">
+                <span class="section-badge">04</span>
+                <span>แหล่งที่ทราบการฝึกอบรม & การคุ้มครองข้อมูลส่วนบุคคล</span>
+              </h2>
+              <span class="text-[11px] text-slate-400 hidden sm:inline">ส่วนที่ 4 จาก 4</span>
+            </div>
+            <label class="block text-xs sm:text-sm font-semibold text-slate-700 mb-1.5">3. แหล่งที่ทราบการฝึกอบรม</label>
             <select id="infoSource" class="w-full text-sm rounded-xl border border-slate-300 px-3.5 py-2.5 bg-slate-50/50">
               <option value="สื่อออนไลน์ต่างๆ (Facebook, เว็บไซต์, Line)">สื่อออนไลน์ต่างๆ (Facebook, เว็บไซต์, Line)</option>
               <option value="โทรทัศน์">โทรทัศน์</option>
@@ -547,17 +613,16 @@
           </div>
 
           <div class="pt-2">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
-              <span class="w-2.5 h-6 bg-sky-500 rounded-full inline-block"></span>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
               4. การเปิดเผยข้อมูลส่วนบุคคล
-            </h2>
+            </h3>
 
             <div class="bg-slate-50 rounded-xl p-4 text-xs text-slate-700 leading-relaxed border border-slate-200 mb-4">
               ข้าพเจ้าได้อ่านและรับทราบนโยบายการคุ้มครองข้อมูลส่วนบุคคลของบริษัทและกรมพัฒนาฝีมือแรงงานแล้ว และตกลงยินยอมให้ประมวลผลข้อมูลตามวัตถุประสงค์
             </div>
 
             <label class="flex items-start gap-3 p-3 bg-sky-50/60 rounded-xl border border-sky-200 cursor-pointer hover:bg-sky-50 transition mb-4">
-              <input type="checkbox" id="pdpa-consent" required class="mt-0.5 w-4 h-4 rounded text-sky-600 focus:ring-sky-500">
+              <input type="checkbox" id="pdpa-consent" class="mt-0.5 w-4 h-4 rounded text-sky-600 focus:ring-sky-500">
               <span class="text-xs sm:text-sm font-semibold text-sky-900">
                 ยินยอมเปิดเผยข้อมูลส่วนบุคคล เพื่อใช้ประโยชน์ในการเชื่อมโยงและบูรณาการข้อมูลกับหน่วยงานภาครัฐและกลุ่มศูนย์ฝึกอบรมมาตรฐานแรงงาน บิทไวส์(ประเทศไทย)
               </span>
@@ -605,9 +670,7 @@
               <span>🚀 ยืนยันการส่งใบสมัคร</span>
             </button>
           </div>
-
         </div>
-
       </form>
     </section>
   </main>
@@ -624,38 +687,39 @@
     </div>
   </footer>
 
-  <div id="success-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center relative border border-slate-100">
-      <div class="w-16 h-16 bg-emerald-50 text-emerald-500 rounded-full mx-auto flex items-center justify-center text-3xl mb-4 shadow-inner">
+  <div id="success-modal" class="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl text-center relative border border-slate-100 overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-400 via-sky-500 to-blue-600"></div>
+      <div class="w-16 h-16 bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/60 rounded-full mx-auto flex items-center justify-center text-3xl font-bold mb-4">
         ✓
       </div>
       <h3 class="text-xl font-bold text-slate-900">บันทึกใบสมัครเรียบร้อยแล้ว!</h3>
-      <p class="text-xs text-slate-500 mt-1 mb-4">ระบบได้บันทึกข้อมูลการสมัครฝึกอบรม/ทดสอบมาตรฐานของท่านแล้ว</p>
+      <p class="text-xs text-slate-500 mt-1 mb-5">ระบบได้บันทึกข้อมูลการสมัครฝึกอบรม/ทดสอบมาตรฐานของท่านลงฐานข้อมูลแล้ว</p>
 
       <div id="success-modal-details" class="mb-6">
       </div>
 
-      <div class="grid grid-cols-2 sm:flex sm:flex-row gap-2 justify-center items-center">
-        <button id="btn-print-immediate" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-print-immediate" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
           <span>🖨️ สั่งพิมพ์เอกสาร A4</span>
         </button>
-        <button id="btn-download-immediate" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+        <button id="btn-download-immediate" class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
           <span>📥 ดาวน์โหลด PDF</span>
         </button>
-        <button id="btn-savedrive-immediate" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+        <button id="btn-savedrive-immediate" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
           <span>💾 บันทึกลง Google Drive</span>
         </button>
-        <button onclick="closeSuccessModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition">
+        <button onclick="closeSuccessModal()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl transition">
           ปิดหน้าต่าง
         </button>
       </div>
     </div>
   </div>
 
-  <div id="global-spinner-overlay" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] hidden items-center justify-center">
-    <div class="bg-white rounded-2xl p-5 shadow-2xl flex items-center gap-3">
-      <div class="spinner-border"></div>
-      <span class="text-sm font-semibold text-slate-800">กำลังประมวลผลข้อมูล...</span>
+  <div id="global-spinner-overlay" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl px-6 py-4 shadow-2xl border border-slate-100 flex items-center gap-3.5 max-w-sm">
+      <div class="spinner-border flex-shrink-0"></div>
+      <span id="global-spinner-text" class="text-sm font-semibold text-slate-800">กำลังประมวลผลข้อมูล...</span>
     </div>
   </div>
   <div id="pdf-render-scratch" style="position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1;"></div>
