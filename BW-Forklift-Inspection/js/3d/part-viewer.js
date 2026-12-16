@@ -1,15 +1,57 @@
 /* js/3d/part-viewer.js — กล่องแสดงชิ้นส่วน: รูปจริง/3D, lightbox, แมปไฟล์รูป */
+const WALKIE_LIFTO_IDS = new Set([
+  'EQ-PD-FL-003',
+  'EQ-PD-FL-004',
+  'EQ-PD-FL-005',
+  'EQ-PD-FL-006',
+  'EQ-PD-FL-008',
+  'EQ-WH-FL-008',
+  'EQ-PD-FL-015',
+  'EQ-WH-FL-015',
+  'EQ-PD-FL-033'
+]);
+
+function isWalkieLifto(m) {
+  if (!m) return false;
+  const id = String(m.id || m.Forklift_ID || '').trim().toUpperCase();
+  if (WALKIE_LIFTO_IDS.has(id)) return true;
+  const ki = typeInfo(m);
+  if (ki.subtype === 'walkie_stacker' && Array.isArray(CUR.items)) {
+    return CUR.items.some(x => /โซ่|เสา/.test(String(x.point || '')));
+  }
+  return false;
+}
+
 function getForkliftModelType() {
   const m = CUR.forklift;
   if (!m) return CUR.elec ? 'electric' : 'diesel';
   const ki = typeInfo(m);
-  if (ki.subtype === 'walkie_stacker' || ki.subtype === 'reach_truck') return ki.subtype;
+  if (ki.subtype === 'walkie_stacker') {
+    return isWalkieLifto(m) ? 'walkie_stacker_lifto' : 'walkie_stacker';
+  }
+  if (ki.subtype === 'reach_truck') return ki.subtype;
   if (ki.group === 'electric') return 'electric';
   const raw = (String(m.model || '') + ' ' + ki.subtype).toLowerCase();
   return /petrol|gasoline|lpg|cng|gas|แก๊ส|แก๊ซ/.test(raw) ? 'petrol+LPG' : 'diesel';
 }
 
 const PART_IMAGES = {
+  walkie_stacker_lifto: {
+    batteryElec:   'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/distilled-water-level-battery.jpg',
+    terminals:     'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/battery-terminal.jpg',
+    chargePlug:    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/charging-plug.jpg',
+    mast:          'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/mast-and-forks.jpg',
+    chain:         'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg',
+    wheel:         'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/wheels-and-tires.jpg',
+    lights:        'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/signal-lights-and-horn.jpg',
+    brake:         'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg',
+    tillerBrake:   'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg',
+    tiller:        'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg',
+    bellyButton:   'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg',
+    emergencyStop: 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg',
+    hydTank:       'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg',
+    hoses:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg'
+  },
   walkie_stacker: {
     batteryElec:   'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg',
     terminals:     'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg',
@@ -91,6 +133,7 @@ const PART_IMAGES = {
 };
 
 const imageFolderFor = t => {
+  if (t === 'walkie_stacker_lifto') return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto';
   if (t === 'walkie_stacker') return 'Electric-Walkie-stacker';
   if (t === 'reach_truck' || t === 'electric') return 'Electric-Reach-Truck';
   if (t === 'petrol+LPG') return 'Forklift-petrol+LPG';
@@ -107,29 +150,29 @@ function partImageCandidates(it, key) {
     const u = (/^(https?:|data:)/i.test(p)) ? p : (p.startsWith(ASSET_DIR) ? p : ASSET_DIR + p);
     if (!out.includes(u)) out.push(u);
   };
-
-  if (typeMap && typeMap[key]) {
-    add(typeMap[key]);
-  }
-
-  if (it && it.img) {
-    const raw = String(it.img).trim();
-    if (raw) {
-      if (/^(https?:|data:)/i.test(raw)) add(raw);
-      else {
-        const rel = raw.startsWith(ASSET_DIR) ? raw.slice(ASSET_DIR.length) : raw;
-        add(rel);
-        if (rel.includes('/')) {
-          const parts = rel.split('/'), name = parts.slice(1).join('/');
-          add(folder + '/' + name);
-          if (folder === 'electric' && !name.startsWith('electric-')) add('electric/electric-' + name);
-        } else {
-          add(folder + '/' + rel);
-          if (folder === 'electric' && !rel.startsWith('electric-')) add('electric/electric-' + rel);
-        }
-      }
+  const addSheetImg = raw => {
+    if (!raw) return;
+    if (/^(https?:|data:)/i.test(raw)) {
+      add(raw);
+      return;
     }
-  }
+    const rel = raw.startsWith(ASSET_DIR) ? raw.slice(ASSET_DIR.length) : raw;
+    add(rel);
+    if (rel.includes('/')) {
+      const name = rel.split('/').slice(1).join('/');
+      add(folder + '/' + name);
+    } else {
+      add(folder + '/' + rel);
+    }
+  };
+
+  const rawImg = (it && it.img) ? String(it.img).trim() : '';
+  const isStaleWalkieImg = modelType === 'walkie_stacker_lifto' &&
+    /Electric-Walkie-stacker-v\.[12]\//i.test(rawImg);
+
+  if (rawImg && !isStaleWalkieImg) addSheetImg(rawImg);
+  if (typeMap && typeMap[key]) add(typeMap[key]);
+  if (rawImg && isStaleWalkieImg) addSheetImg(rawImg);
 
   return out;
 }

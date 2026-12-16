@@ -1,5 +1,76 @@
 /* js/dashboard.js — หน้า Dashboard */
+let dashForklifts = [];
+let dashFilter = 'all';
+let dashQuery = '';
+let dashBound = false;
+
+function bindDashControls() {
+  if (dashBound) return;
+  dashBound = true;
+  const filters = $('dashFilters');
+  if (filters) {
+    filters.onclick = e => {
+      const btn = e.target.closest('[data-df]');
+      if (!btn) return;
+      dashFilter = btn.dataset.df || 'all';
+      filters.querySelectorAll('[data-df]').forEach(b => b.classList.toggle('on', b === btn));
+      renderDashGrid();
+    };
+  }
+  const search = $('dashSearch');
+  if (search) {
+    search.oninput = e => {
+      dashQuery = (e.target.value || '').trim().toLowerCase();
+      renderDashGrid();
+    };
+  }
+}
+
+function dashTag(s) {
+  return `<span class="tag ${esc(s)}">${s === 'OK' ? _t('tagOk') : s === 'NG' ? _t('tagNg') : _t('tagPend')}</span>`;
+}
+
+function renderDashGrid() {
+  const grid = $('mgrid');
+  if (!grid) return;
+  const list = dashForklifts.filter(m => {
+    if (dashFilter === 'pending' && m.checkedToday) return false;
+    if (dashFilter === 'checked' && !m.checkedToday) return false;
+    if (dashFilter === 'ng' && m.status !== 'NG') return false;
+    if (dashQuery) {
+      const hay = [m.id, m.name, m.loc, m.owner, m.vehicleType, m.by].join(' ').toLowerCase();
+      if (!hay.includes(dashQuery)) return false;
+    }
+    return true;
+  });
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="dash-empty">${esc(_t('dashNoMatch'))}</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(m => {
+    const ki = typeInfo(m);
+    return `
+      <div class="mc ${esc(m.status)}">
+        <div class="mc-top">
+          <h3>${esc(_tr(m.name))}</h3>
+          <span class="badge-tag ${esc(ki.badge)}">${esc(ki.icon)} ${esc(_tr(ki.label) || _t('noType'))}</span>
+        </div>
+        <small><b>${esc(m.id)}</b> · ${esc(_tr(m.loc))}</small>
+        <small>${esc(_t('ownerLbl'))}: ${esc(m.owner)} · ${esc(_t('capLbl'))}: ${esc(m.capacity || '-')}</small>
+        <p>
+          ${dashTag(m.status)}
+          ${m.checkedToday ? '<span class="today">' + _t('checkedToday') + '</span>' : '<span class="today" style="color:var(--mute)">' + _t('notChecked') + '</span>'}
+        </p>
+        <p style="font-size:12px; color:var(--mute);">${esc(_t('lastLbl'))} ${esc(m.last || '-')}${m.by ? ' · ' + esc(m.by) : ''}</p>
+        ${m.ng ? `<p class="mc-ng-note">${esc(_t('ngPoints'))} ${esc(m.ng)}</p>` : ''}
+      </div>`;
+  }).join('');
+}
+
 async function loadDash() {
+  bindDashControls();
   const r = await apiPost('getDashboard', { token: TOKEN });
   if (!(r.ok && r.data)) {
     if (r.code !== 'AUTH') toast(_tr(r.error || _t('loadStatsFail')), 5000);
@@ -36,26 +107,8 @@ async function loadDash() {
         </div>`;
     }).join('');
 
-    const tag = s => `<span class="tag ${esc(s)}">${s === 'OK' ? _t('tagOk') : s === 'NG' ? _t('tagNg') : _t('tagPend')}</span>`;
-    $('mgrid').innerHTML = (d.forklifts || []).map(m => {
-      const ki = typeInfo(m);
-      return `
-        <div class="mc ${esc(m.status)}">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-            <h3>🚜 ${esc(_tr(m.name))}</h3>
-            <span class="badge-tag ${esc(ki.badge)}">${esc(ki.icon)} ${esc(_tr(ki.label) || _t('noType'))}</span>
-          </div>
-          <small>${esc(m.id)} · ${esc(_tr(m.loc))}</small>
-          <small>${esc(_t('ownerLbl'))}: ${esc(m.owner)}</small>
-          <small>⚖️ ${esc(_t('capLbl'))}: ${esc(m.capacity || '-')}</small>
-          <p>
-            ${tag(m.status)}
-            ${m.checkedToday ? '<span class="today">' + _t('checkedToday') + '</span>' : '<span class="today" style="color:var(--mute)">' + _t('notChecked') + '</span>'}
-          </p>
-          <p style="font-size:12px; color:var(--mute);">${esc(_t('lastLbl'))} ${esc(m.last || '-')}${m.by ? ' · ' + esc(m.by) : ''}</p>
-          ${m.ng ? `<p style="color:var(--ng); font-weight:600; font-size:12.5px;">${esc(_t('ngPoints'))} ${esc(m.ng)}</p>` : ''}
-        </div>`;
-    }).join('');
+    dashForklifts = d.forklifts || [];
+    renderDashGrid();
 
     const recent = d.recent || [];
     $('tRecent').innerHTML = `
@@ -70,7 +123,7 @@ async function loadDash() {
         <td>${esc(x.t)}</td>
         <td>${esc(x.by)}</td>
         <td><b>${esc(x.forkliftId || '')}</b>${x.forkliftId ? '<br>' : ''}<span style="font-size:12px;color:var(--mute)">${esc(_tr(x.forklift))}</span></td>
-        <td>${tag(x.status)}</td>
+        <td>${dashTag(x.status)}</td>
         <td>${x.ng ? `<b style="color:var(--ng)">[${esc(x.ng)}]</b> ` : ''}${esc(x.note || '-')}</td>
       </tr>`).join('') : `
       <tr><td colspan="5" style="text-align:center; padding:20px; color:var(--mute);">${_t('noHistory')}</td></tr>`);

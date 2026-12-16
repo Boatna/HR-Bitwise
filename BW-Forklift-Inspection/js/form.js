@@ -97,6 +97,7 @@ function populateForkliftSelect() {
     setCurrent(null);
     resetInspection();
     $('cnt').textContent = _t('cntFmt', { a: 0, b: 0 });
+    if ($('cntDetail')) $('cntDetail').innerHTML = '';
     $('pg').style.width = '0%';
     $('btnSave').disabled = true;
     return;
@@ -135,8 +136,15 @@ function refreshViews() {
 
 function updateProgress() {
   const total = CUR.items.length;
-  const checked = CUR.items.filter(i => res[i.id]).length;
+  const okCount = CUR.items.filter(i => res[i.id] === 'OK').length;
+  const ngCount = CUR.items.filter(i => res[i.id] === 'NG').length;
+  const checked = okCount + ngCount;
   $('cnt').textContent = _t('cntFmt', { a: checked, b: total });
+  if ($('cntDetail')) {
+    $('cntDetail').innerHTML = checked
+      ? `<span class="ok">OK ${okCount}</span> · <span class="ng">NG ${ngCount}</span>`
+      : '';
+  }
   $('pg').style.width = (total ? (checked / total) * 100 : 0) + '%';
 }
 
@@ -196,7 +204,7 @@ function renderFocusView() {
       </div>
 
       <div class="focus-title">
-        <span class="mark" style="width:30px; height:30px; font-size:15px; font-weight:700;">${curFocusIdx + 1}</span>
+        <span class="focus-num">${curFocusIdx + 1}</span>
         <span>${esc(_tr(item.point))}</span>
       </div>
 
@@ -296,15 +304,14 @@ function renderMinfo(m) {
   const typeText = _tr(m.vehicleType || ki.label || _t('noType'));
   const badgeText = `${ki.icon} ${typeText} (${_t('itemsN', { n: CUR.items.length })})`;
   $('minfo').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
-      <b>🚜 ${esc(_tr(m.name))} (${esc(m.id)})</b>
+    <div class="minfo-head">
+      <b class="minfo-title">${esc(_tr(m.name))} · ${esc(m.id)}</b>
       <span class="badge-tag ${esc(ki.badge)}">${esc(badgeText)}</span>
     </div>
-    <div style="font-size:13px; color:var(--mute); line-height:1.6;">
-      <span>🚗 <b>${esc(_t('lblVehicleType') || 'ประเภทรถ')}:</b> ${esc(typeText)}</span> &nbsp;·&nbsp;
-      <span>🏢 <b>${esc(_t('mDept'))}:</b> ${esc(_tr(m.dept) || '-')}</span><br>
-      <span>📍 <b>${esc(_t('mLoc'))}:</b> ${esc(_tr(m.loc))}</span> &nbsp;·&nbsp;
-      <span>👤 <b>${esc(_t('mOwner'))}:</b> ${esc(m.owner)}</span> &nbsp;·&nbsp;
-      <span>⚖️ <b>${esc(_t('mCap'))}:</b> ${esc(m.capacity || '-')}</span>
+    <div class="minfo-grid">
+      <div class="minfo-cell"><span>${esc(_t('lblVehicleType') || 'ประเภทรถ')}</span><b>${esc(typeText)}</b></div>
+      <div class="minfo-cell"><span>${esc(_t('mDept'))}</span><b>${esc(_tr(m.dept) || '-')}</b></div>
+      <div class="minfo-cell"><span>${esc(_t('mLoc'))}</span><b>${esc(_tr(m.loc) || '-')}</b></div>
+      <div class="minfo-cell"><span>${esc(_t('mOwner'))} · ${esc(_t('mCap'))}</span><b>${esc(m.owner || '-')} (${esc(m.capacity || '-')})</b></div>
     </div>`;
 }

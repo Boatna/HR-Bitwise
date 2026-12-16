@@ -22,7 +22,7 @@ const LOCK_SEC = 300;
 const TZ = 'Asia/Bangkok';
 const DASH_MAX_ROWS = 1500;
 const ERR_AUTH = 'SESSION_EXPIRED';
-const DEFAULT_NOTIFICATION_EMAIL = 'nattapong.p@bitwise.co.th, phattama.p@bitwise.co.th';
+const DEFAULT_NOTIFICATION_EMAIL = 'nattapong.p@bitwise.co.th, phattama.p@bitwise.co.th, apitchaya.w@bitwise.co.th';
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -342,8 +342,26 @@ function itemsMatchSubtype_(items, sub) {
   return !items.some(x => /ปลั๊กชาร์จ|ขั้วแบต|lpg|ก๊าซ|แก๊ส/i.test(s_(x.Inspection_Point)));
 }
 
-function resolveItemImage_(sub, point) {
-  const p = s_(point).toLowerCase();
+const WALKIE_LIFTO_IDS_ = {
+  'EQ-PD-FL-003': 1,
+  'EQ-PD-FL-004': 1,
+  'EQ-PD-FL-005': 1,
+  'EQ-PD-FL-006': 1,
+  'EQ-PD-FL-008': 1,
+  'EQ-WH-FL-008': 1,
+  'EQ-PD-FL-015': 1,
+  'EQ-WH-FL-015': 1,
+  'EQ-PD-FL-033': 1
+};
+
+function isWalkieLifto_(forkliftId, items) {
+  const id = s_(forkliftId).toUpperCase();
+  if (WALKIE_LIFTO_IDS_[id]) return true;
+  return Array.isArray(items) && items.some(x => /โซ่|เสา/.test(s_(x && x.Inspection_Point != null ? x.Inspection_Point : x)));
+}
+
+function resolveItemImage_(sub, point, forkliftId, items) {
+  const p = s_(point).replace(/เเ/g, '\u0E41').toLowerCase();
   if (sub === 'reach_truck' || sub === 'electric') {
     if (/น้ำกลั่น|battery/i.test(p)) return 'Electric-Reach-Truck/electric-battery-water.jpg';
     if (/ขั้วแบต/i.test(p)) return 'Electric-Reach-Truck/electric-battery-terminal.jpg';
@@ -356,6 +374,20 @@ function resolveItemImage_(sub, point) {
     if (/ไฟ|แตร/i.test(p)) return 'Electric-Reach-Truck/electric-lights-horn.jpg';
     if (/เบรค|เบรก/i.test(p)) return 'Electric-Reach-Truck/electric-brake.jpg';
   } else if (sub === 'walkie_stacker') {
+    if (isWalkieLifto_(forkliftId, items)) {
+      if (/น้ำกลั่น/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/distilled-water-level-battery.jpg';
+      if (/ขั้วแบต/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/battery-terminal.jpg';
+      if (/ปลั๊ก|ชาร์จ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/charging-plug.jpg';
+      if (/โซ่/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg';
+      if (/เสา|งา/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/mast-and-forks.jpg';
+      if (/ล้อ|ยาง/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/wheels-and-tires.jpg';
+      if (/ไฟ|แตร/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/signal-lights-and-horn.jpg';
+      if (/เบรค|เบรก/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg';
+      if (/แฮนด์|คันบังคับ|ทิศทาง|เดินหน้า/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg';
+      if (/ป้องกันการชน|กันชน|belly/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg';
+      if (/สายไฮ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg';
+      if (/ไฮดรอลิ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg';
+    }
     if (/น้ำกลั่น/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg';
     if (/ขั้วแบต/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg';
     if (/ปลั๊ก|ชาร์จ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Charging-plug.jpg';
@@ -371,7 +403,7 @@ function resolveItemImage_(sub, point) {
   } else if (sub === 'petrol+LPG') {
     if (/น้ำมันเครื่อง/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Engine-oil-level.jpg';
     if (/หม้อพักน้ำ|หล่อเย็น|หม้อน้ำ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Coolant-reservoir-level.jpg';
-    if (/แบตเตอรี่|น้ำกลั่น/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-battery.jpg';
+    if (/แบตเตอรี่|แบตเตอร์รี่|น้ำกลั่น/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-battery.jpg';
     if (/สายไฮ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Condition-of-the-hydraulic-hose.jpg';
     if (/ไฮดรอลิ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Hydraulic-oil-level.jpg';
     if (/เสา|งา/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Mast-and-forks.jpg';
@@ -383,16 +415,16 @@ function resolveItemImage_(sub, point) {
     if (/ไฟ|แตร/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Signal-and-horn.jpg';
     if (/กระจก/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Side-view-mirror.jpg';
     if (/เข็มขัด|เบาะ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Seat-belt.jpg';
-    if (/สภาพถังก๊าซ|ถังแก๊ส/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Gas.jpg';
     if (/ยึดถัง/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Securing-gas.jpg';
     if (/สายส่ง/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Gas-pipeline.jpg';
     if (/ข้อต่อ|เชื่อมต่อ/i.test(p)) return 'Forklift-petrol+LPG/Gas-fittings-and-connection.jpg';
     if (/รั่วซึม/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Gas-leakage.jpg';
     if (/มาตรวัด|ระดับก๊าซ|เกจ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Gas-level-gauge.jpg';
+    if (/ถังก๊าซ|ถังแก๊ส/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Gas.jpg';
   } else {
     if (/น้ำมันเครื่อง/i.test(p)) return 'Forklift-diesel/Forklift-diesel-Engine-oil-level.jpg';
     if (/หม้อพักน้ำ|หล่อเย็น|หม้อน้ำ/i.test(p)) return 'Forklift-diesel/Forklift-diesel-Coolant-reservoir-level.jpg';
-    if (/แบตเตอรี่|น้ำกลั่น/i.test(p)) return 'Forklift-diesel/Forklift-diesel-battery.jpg';
+    if (/แบตเตอรี่|แบตเตอร์รี่|น้ำกลั่น/i.test(p)) return 'Forklift-diesel/Forklift-diesel-battery.jpg';
     if (/สายไฮ/i.test(p)) return 'Forklift-diesel/Forklift-diesel-Condition-of-the-hydraulic-hose.jpg';
     if (/ไฮดรอลิ/i.test(p)) return 'Forklift-diesel/Forklift-diesel-Hydraulic-oil-level.jpg';
     if (/เสา|งา/i.test(p)) return 'Forklift-diesel/Forklift-diesel-Mast-and-forks.jpg';
@@ -448,7 +480,11 @@ function checklistFor_(m, cls, fls) {
 
     const id = n => m.Forklift_ID + '-CHK-' + String(n + 1).padStart(2, '0');
     if (tpl) {
-      items = tpl.map((c, i) => Object.assign({}, c, { Item_ID: id(i), Forklift_ID: m.Forklift_ID }));
+      items = tpl.map((c, i) => Object.assign({}, c, {
+        Item_ID: id(i),
+        Forklift_ID: m.Forklift_ID,
+        Image_File: resolveItemImage_(sub, c.Inspection_Point, m.Forklift_ID, tpl) || s_(c.Image_File)
+      }));
     } else {
       // 3. ใช้รายการมาตรฐานตาม subtype
       const inspectList = SEED_INSPECT_FORKLIFT[sub] || SEED_INSPECT_FORKLIFT[kind] || SEED_INSPECT_FORKLIFT.engine;
@@ -464,9 +500,14 @@ function checklistFor_(m, cls, fls) {
     }
   }
 
-  // เติมรูปภาพให้อัตโนมัติถ้าในชีตยังว่างอยู่
+  // เติมรูปภาพให้อัตโนมัติถ้าในชีตยังว่างอยู่ หรือยังชี้ไปที่รูป v.1/v.2 เดิมของรถ LIFTO
+  const isLifto = sub === 'walkie_stacker' && isWalkieLifto_(m.Forklift_ID, items);
   return items.map((c, i) => {
-    const img = s_(c.Image_File) || resolveItemImage_(sub, c.Inspection_Point);
+    const curImg = s_(c.Image_File);
+    const isStaleLifto = isLifto && /Electric-Walkie-stacker-v\.[12]\//i.test(curImg);
+    const img = (!curImg || isStaleLifto)
+      ? (resolveItemImage_(sub, c.Inspection_Point, m.Forklift_ID, items) || curImg)
+      : curImg;
     return Object.assign({}, c, { Image_File: img });
   });
 }
@@ -815,9 +856,10 @@ function sendInspectionEmail_(info) {
     'สถานะ: ' + statusText + ' | ผ่าน ' + okList.length + ' / ไม่ผ่าน ' + ngList.length + ' / ทั้งหมด ' + items.length + '\n' +
     'ผู้ตรวจเช็ค: ' + u.name + ' (' + u.id + ') แผนก: ' + (info.inspectorDept || '-') + '\n' +
     'รถโฟล์คลิฟท์: ' + m.Forklift_Name + ' (' + m.Forklift_ID + ')\n' +
-    'ประเภท: ' + (m.Model_Type || '-') + '\n' +
+    'ประเภท: ' + (m.Vehicle_Type ? (m.Vehicle_Type + ' [' + (m.Model_Type || '-') + ']') : (m.Model_Type || '-')) + '\n' +
     'พิกัด: ' + (m.Load_Capacity || '-') + '\n' +
     'ประจำแผนก/ที่ตั้ง: ' + cleanDept_(m.Department) + ' / ' + (m.Location || '-') + '\n' +
+    'ผู้รับผิดชอบรถ: ' + ownerName + '\n' +
     'วัน-เวลา: ' + nowStr + ' น.\n' +
     (offlineLate ? 'ส่งเข้าระบบเมื่อ: ' + recvStr + ' น. (บันทึกขณะออฟไลน์)\n' : '') +
     (note ? 'หมายเหตุ: ' + note + '\n' : '') + '\n' +
@@ -1139,16 +1181,16 @@ const SEED_IMG_FORKLIFT = {
     'Electric-Reach-Truck/electric-brake.jpg'
   ],
   walkie_stacker: [
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Charging-plug.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/chain.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forward–reverse-control-button.jpg',
-    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Anti-collision-button.jpg'
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/distilled-water-level-battery.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/battery-terminal.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/charging-plug.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/mast-and-forks.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/wheels-and-tires.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/signal-lights-and-horn.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg'
   ],
   electric: [
     'Electric-Reach-Truck/electric-battery-water.jpg',
@@ -1337,30 +1379,96 @@ function populateChecklistImages() {
   const flMap = {};
   fls.forEach(m => { flMap[m.Forklift_ID] = subtypeOf_(m); });
 
-  const lastRow = clSh.getLastRow();
-  if (lastRow < 2) return 'ไม่มีข้อมูลใน Checklist';
-  const data = clSh.getRange(2, 1, lastRow - 1, 6).getValues();
-  let updatedCount = 0;
+  const all = clSh.getDataRange().getValues();
+  if (all.length < 2) return 'ไม่มีข้อมูลใน Checklist';
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(all.length, 5); i++) {
+    const r = all[i].map(s_);
+    if (HEAD.Checklist.some(k => r.indexOf(k) !== -1)) { headerIdx = i; break; }
+  }
+  const hdr = all[headerIdx].map(s_);
+  const flCol = hdr.indexOf('Forklift_ID');
+  const ptCol = hdr.indexOf('Inspection_Point');
+  let imgCol = hdr.indexOf('Image_File');
+  if (flCol === -1 || ptCol === -1) throw new Error('ไม่พบคอลัมน์ Forklift_ID หรือ Inspection_Point ใน Checklist');
+  if (imgCol === -1) {
+    imgCol = hdr.length;
+    clSh.getRange(headerIdx + 1, imgCol + 1).setValue('Image_File')
+      .setFontWeight('bold').setBackground('#1c3a57').setFontColor('#ffffff');
+  }
 
-  for (let i = 0; i < data.length; i++) {
-    const flId = s_(data[i][1]);
-    const point = s_(data[i][3]);
-    const curImg = s_(data[i][5]);
+  const startRow = headerIdx + 2;
+  const rowCount = all.length - headerIdx - 1;
+  if (rowCount < 1) return 'ไม่มีข้อมูลใน Checklist';
+
+  const pointsByFl = {};
+  for (let i = headerIdx + 1; i < all.length; i++) {
+    const flId = s_(all[i][flCol]);
+    if (flId) (pointsByFl[flId] = pointsByFl[flId] || []).push(s_(all[i][ptCol]));
+  }
+
+  let updatedCount = 0;
+  const outCol = [];
+  for (let i = headerIdx + 1; i < all.length; i++) {
+    const flId = s_(all[i][flCol]);
+    const point = s_(all[i][ptCol]);
+    const curImg = s_(all[i][imgCol]);
     const sub = flMap[flId] || 'diesel';
-    const newImg = resolveItemImage_(sub, point);
+    const newImg = flId ? resolveItemImage_(sub, point, flId, pointsByFl[flId]) : '';
 
     if (newImg && (!curImg || curImg !== newImg)) {
-      data[i][5] = newImg;
+      outCol.push([newImg]);
       updatedCount++;
+    } else {
+      outCol.push([curImg]);
     }
   }
 
   if (updatedCount > 0) {
-    clSh.getRange(2, 6, data.length, 1).setValues(data.map(r => [r[5]]));
+    clSh.getRange(startRow, imgCol + 1, rowCount, 1).setValues(outCol);
   }
   const msg = 'อัปเดตไฟล์รูปใน Checklist สำเร็จ: ' + updatedCount + ' รายการ';
   Logger.log(msg);
   return msg;
+}
+
+function syncNotificationEmails() {
+  setup();
+  const cfgSh = sheet_(SH.CFG);
+  if (!cfgSh) throw new Error('ไม่พบชีต ' + SH.CFG);
+  const vals = cfgSh.getDataRange().getValues();
+  const targetRowIdx = vals.findIndex(r => s_(r[0]) === 'NOTIFICATION_EMAIL');
+  const defaultList = DEFAULT_NOTIFICATION_EMAIL.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+
+  if (targetRowIdx === -1) {
+    cfgSh.appendRow(['NOTIFICATION_EMAIL', defaultList.join(', '), new Date(), 'อีเมล์สำหรับรับแจ้งเตือนผลการตรวจเช็ค (คั่นหลายอีเมล์ด้วย , )']);
+    return 'เพิ่ม NOTIFICATION_EMAIL สำเร็จ: ' + defaultList.join(', ');
+  }
+
+  const curVal = s_(vals[targetRowIdx][1]);
+  const merged = [];
+  const seen = {};
+  curVal.split(/[,;\s]+/).concat(defaultList).forEach(email => {
+    const clean = email.trim();
+    const key = clean.toLowerCase();
+    if (clean && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean) && !seen[key]) {
+      seen[key] = 1;
+      merged.push(clean);
+    }
+  });
+
+  const nextVal = merged.join(', ');
+  cfgSh.getRange(targetRowIdx + 1, 2).setValue(nextVal);
+  cfgSh.getRange(targetRowIdx + 1, 3).setValue(new Date());
+  const msg = 'อัปเดตอีเมล์แจ้งเตือนสำเร็จ: ' + nextVal;
+  Logger.log(msg);
+  return msg;
+}
+
+function syncChecklistAndEmails() {
+  const imgMsg = populateChecklistImages();
+  const mailMsg = syncNotificationEmails();
+  return imgMsg + ' | ' + mailMsg;
 }
 
 function syncCleaningTasks() {

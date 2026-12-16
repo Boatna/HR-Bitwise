@@ -115,7 +115,7 @@ Forklift Inspection/
 - `asset/Forklift-diesel/` — รถดีเซล (14 รูป)
 - `asset/Forklift-petrol+LPG/` — รถเบนซิน+LPG (20 รูป)
 - `asset/Electric-Reach-Truck/` — Reach truck และรถไฟฟ้านั่งขับ
-- `asset/Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/` และ `.../v.2/` — Walkie stacker
+- `asset/Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/` และ `.../Electric-Walkie-stacker-lifto/` — Walkie stacker (Jungheinrich / LIFTO)
 
 > 💡 **วิธีทำงาน:** ระบบเลือกรูปจากประเภทรถ + จุดตรวจ (ตาราง `PART_IMAGES` ใน `js/3d/part-viewer.js`) ถ้าไม่พบจะลองชื่อไฟล์ในคอลัมน์ `Image_File` ของชีต Checklist และถ้าไม่มีรูปจริง กดปุ่ม **"🧊 ดู 3D"** เพื่อดูโมเดลแทน
 
@@ -151,7 +151,7 @@ Forklift Inspection/
 
 ## 📧 การส่งอีเมล์แจ้งเตือนผลการตรวจเช็คอัตโนมัติ
 
-เมื่อพนักงานกดส่งผลการตรวจเช็คผ่านหน้าเว็บ ระบบจะส่งรายงานสรุปแบบละเอียดไปยังอีเมล์ **`nattapong.p@bitwise.co.th, phattama.p@bitwise.co.th`** โดยอัตโนมัติทันที:
+เมื่อพนักงานกดส่งผลการตรวจเช็คผ่านหน้าเว็บ ระบบจะส่งรายงานสรุปแบบละเอียดไปยังอีเมล์ **`nattapong.p@bitwise.co.th, phattama.p@bitwise.co.th, apitchaya.w@bitwise.co.th`** โดยอัตโนมัติทันที:
 - **หัวข้ออีเมล์ (Subject):**
   - กรณีผ่านทั้งหมด: `✓ [ผ่านการตรวจ - OK] ผลตรวจโฟล์คลิฟท์ EQ-PD-FL-001 (รถยกไฟฟ้า Reach truck - ปั๊มเพรส) โดย นายสมชาย มั่นคง`
   - กรณีพบจุดผิดปกติ: `⚠️ [ไม่ผ่าน NG 1 ข้อ] ผลตรวจโฟล์คลิฟท์ EQ-PD-FL-001 (รถยกไฟฟ้า Reach truck - ปั๊มเพรส) โดย นายสมชาย มั่นคง`
