@@ -385,21 +385,17 @@ function resolveItemImage_(sub, point, forkliftId, items) {
       if (/เบรค|เบรก/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg';
       if (/แฮนด์|คันบังคับ|ทิศทาง|เดินหน้า/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg';
       if (/ป้องกันการชน|กันชน|belly/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg';
-      if (/สายไฮ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg';
-      if (/ไฮดรอลิ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg';
     }
     if (/น้ำกลั่น/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg';
     if (/ขั้วแบต/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg';
     if (/ปลั๊ก|ชาร์จ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Charging-plug.jpg';
-    if (/โซ่/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/chain.jpg';
+    if (/โซ่/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg';
     if (/เสา|งา/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg';
     if (/ล้อ|ยาง/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg';
     if (/ไฟ|แตร/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg';
     if (/เบรค|เบรก/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg';
     if (/แฮนด์|คันบังคับ|ทิศทาง|เดินหน้า/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forward–reverse-control-button.jpg';
     if (/ป้องกันการชน|กันชน|belly/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Anti-collision-button.jpg';
-    if (/สายไฮ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg';
-    if (/ไฮดรอลิ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg';
   } else if (sub === 'petrol+LPG') {
     if (/น้ำมันเครื่อง/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Engine-oil-level.jpg';
     if (/หม้อพักน้ำ|หล่อเย็น|หม้อน้ำ/i.test(p)) return 'Forklift-petrol+LPG/Forklift-petrol+LPG-Coolant-reservoir-level.jpg';

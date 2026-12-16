@@ -48,9 +48,7 @@ const PART_IMAGES = {
     tillerBrake:   'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg',
     tiller:        'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg',
     bellyButton:   'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg',
-    emergencyStop: 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg',
-    hydTank:       'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg',
-    hoses:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg'
+    emergencyStop: 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg'
   },
   walkie_stacker: {
     batteryElec:   'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg',
@@ -61,10 +59,8 @@ const PART_IMAGES = {
     tiller:        'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forward–reverse-control-button.jpg',
     tillerBrake:   'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg',
     mast:          'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg',
-    chain:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/chain.jpg',
+    chain:         'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg',
     wheel:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg',
-    hydTank:       'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-oil.jpg',
-    hoses:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.2/hydraulic-hose.jpg',
     lights:        'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg',
     brake:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg'
   },
