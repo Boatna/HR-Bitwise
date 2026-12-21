@@ -70,7 +70,7 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
 
   try {
     const applicantsResult = await fetchGasApi(withAuthToken(buildGasUrl(sheetUrl, 'getApplicants')));
-    if (!isAuthenticated) return false;
+    if (!isAuthenticated) return false; // ล็อคระบบระหว่างรอ: ห้ามนำข้อมูลกลับเข้ามา
     if (applicantsResult && applicantsResult.status === 'unauthorized') {
       if (isAuthenticated) {
         forceAdminLogout('เซสชันผู้ดูแลระบบหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -719,7 +719,7 @@ async function previewApplicantForm(applicantId) {
 
   showLoading(true);
   let resolvedApp = app;
-  lastFileFetchStatus = '';
+  lastFileFetchStatus = ''; // ล้างสถานะค้างจากครั้งก่อน (กันถูกเด้งออกจากระบบซ้ำ)
   try {
     resolvedApp = await resolveApplicantPhotoForRender(app);
   } catch (err) {
@@ -728,7 +728,7 @@ async function previewApplicantForm(applicantId) {
     showLoading(false);
   }
 
-  if (!isAuthenticated) return;
+  if (!isAuthenticated) return; // ล็อคระบบระหว่างรอรูป: ห้ามเปิดเอกสาร
 
   if (typeof lastFileFetchStatus !== 'undefined' && lastFileFetchStatus === 'unauthorized') {
     forceAdminLogout((typeof lastFileFetchError !== 'undefined' && lastFileFetchError) || 'เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -741,6 +741,8 @@ async function previewApplicantForm(applicantId) {
   container.innerHTML = `${photoWarn}<div class="a4-page-screen-wrapper">${renderOfficialFormHTML(resolvedApp)}</div>`;
   modal.classList.remove('hidden');
   modal.classList.add('flex');
+
+  // ผูกปุ่มทันที ก่อนรอฟอนต์/รูป ไม่เช่นนั้นปุ่มยังชี้ไปที่ผู้สมัครคนก่อนหน้า
   document.getElementById('modal-print-btn').onclick = () => printApplicantForm(resolvedApp);
   document.getElementById('modal-download-btn').onclick = () => downloadApplicantPDF(resolvedApp);
   const saveDriveBtn = document.getElementById('modal-save-drive-btn');
@@ -884,7 +886,8 @@ function setupNotifDropdownAutoClose() {
   });
 }
 
-function showLoading(show, text) {
+function showLoading(show, text, percent) {
+  if (typeof setLoadingProgress === 'function') setLoadingProgress(percent);
   const spinner = document.getElementById('global-spinner-overlay');
   const textEl = document.getElementById('global-spinner-text');
   if (textEl) {

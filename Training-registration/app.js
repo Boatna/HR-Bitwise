@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupAddressDropdowns();
   const birthEl = document.getElementById('birthDate');
   if (birthEl) birthEl.max = localDateStr(new Date());
+  // ผู้ใช้มักพิมพ์ปีเป็น พ.ศ. (เช่น 2540) ซึ่งเบราว์เซอร์มองเป็นอนาคตและไม่ยอมให้ส่ง จึงแปลงเป็น ค.ศ.
   ['birthDate', 'startDate', 'endDate'].forEach(id => {
     const el = document.getElementById(id);
     el?.addEventListener('change', () => {
@@ -52,6 +53,10 @@ async function initApplicantsData() {
   } catch (e) { /* ignore */ }
 }
  
+function formatFileSize(bytes) {
+  return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve) => {
     if (!file) {
@@ -188,6 +193,10 @@ function setupFormDynamicControls() {
       alert(`ไฟล์ "${file.name}" ต้องเป็นไฟล์รูปภาพหรือ PDF เท่านั้น`);
       return false;
     }
+    // รูปภาพถูกย่อก่อนอัปโหลด แต่ PDF ส่งทั้งไฟล์ จึงเตือนเมื่อไฟล์ใหญ่
+    if (mt === 'application/pdf' && file.size > 5 * 1024 * 1024 && typeof showToast === 'function') {
+      showToast(`ไฟล์ "${file.name}" มีขนาด ${formatFileSize(file.size)} อาจอัปโหลดนาน หรือไม่สำเร็จถ้าอินเทอร์เน็ตช้า`, 'warning', 8000);
+    }
     return true;
   };
 
@@ -208,7 +217,7 @@ function setupFormDynamicControls() {
           photoLabel.innerHTML = `
             <div class="flex items-center justify-center gap-1.5 mt-1 text-emerald-700 font-semibold">
               <img src="${e.target.result}" class="w-8 h-10 rounded border border-emerald-400 object-cover shadow-sm">
-              <span>✓ ${escapeHtml(file.name.substring(0, 14))}</span>
+              <span>✓ ${formatFileSize(file.size)} · ${escapeHtml(file.name.substring(0, 14))}</span>
             </div>
           `;
           photoInput.closest('.upload-dropzone')?.classList.add('has-file');
@@ -236,7 +245,7 @@ function setupFormDynamicControls() {
             input.closest('.upload-dropzone')?.classList.remove('has-file');
             return;
           }
-          label.textContent = '✓ ' + input.files[0].name.substring(0, 18);
+          label.textContent = '✓ ' + formatFileSize(input.files[0].size) + ' · ' + input.files[0].name.substring(0, 18);
           label.classList.add('text-green-600', 'font-semibold');
           input.closest('.upload-dropzone')?.classList.add('has-file');
         } else {
@@ -595,7 +604,7 @@ async function handleFormSubmit(e) {
       for (const [key, fileObj, maxSide, targetName, label] of uploadTasks) {
         if (fileObj) {
           uploadedStep += 1;
-          showLoading(true, `กำลังอัปโหลด${label} (${uploadedStep}/${totalFilesToUpload})...`);
+          showLoading(true, `กำลังอัปโหลด${label} (${uploadedStep}/${totalFilesToUpload})...`, 10 + (uploadedStep - 1) / totalFilesToUpload * 70);
         }
         resultsByKey[key] = await uploadCachedOrNew(key, fileObj, maxSide, targetName);
       }
@@ -646,7 +655,7 @@ async function handleFormSubmit(e) {
   let sheetOk = false;
   let sheetMsg = '';
   try {
-    showLoading(true, 'กำลังบันทึกข้อมูลลง Google Sheet...');
+    showLoading(true, 'กำลังบันทึกข้อมูลลง Google Sheet...', 85);
     const payloadForSheet = Object.assign({}, newApplicant);
     delete payloadForSheet.photoDataUrl;
     const result = await callGasApi(sheetUrl, { action: 'addApplicant', data: payloadForSheet }, 60000);
@@ -663,6 +672,8 @@ async function handleFormSubmit(e) {
 
   pendingSubmissionId = '';
   pendingUploadCache = {};
+  showLoading(true, 'บันทึกเสร็จแล้ว', 100);
+  await new Promise(resolve => setTimeout(resolve, 700));
   showLoading(false);
   if (typeof showToast === 'function') showToast('บันทึกใบสมัครลง Google Sheet สำเร็จแล้ว', 'success');
   showSubmitSuccessModal(newApplicant);
@@ -744,7 +755,8 @@ function closeSuccessModal() {
   }
 }
  
-function showLoading(show, text) {
+function showLoading(show, text, percent) {
+  if (typeof setLoadingProgress === 'function') setLoadingProgress(percent);
   const spinner = document.getElementById('global-spinner-overlay');
   const textEl = document.getElementById('global-spinner-text');
   if (textEl) {

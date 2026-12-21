@@ -347,9 +347,13 @@
     </div>
   </div>
   <div id="global-spinner-overlay" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[2px] hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl px-6 py-4 shadow-2xl border border-slate-100 flex items-center gap-3.5 max-w-sm">
-      <div class="spinner-border flex-shrink-0"></div>
-      <span id="global-spinner-text" class="text-sm font-semibold text-slate-800">กำลังประมวลผลข้อมูล...</span>
+    <div class="bg-white rounded-2xl px-6 py-4 shadow-2xl border border-slate-100 w-full max-w-xs">
+      <div class="flex items-center gap-3.5">
+        <div class="spinner-border flex-shrink-0"></div>
+        <span id="global-spinner-text" class="text-sm font-semibold text-slate-800">กำลังประมวลผลข้อมูล...</span>
+      </div>
+      <div class="load-track mt-3"><div id="global-progress-fill" class="load-fill indeterminate"></div></div>
+      <div id="global-progress-label" class="mt-1 text-[11px] text-slate-500 text-right"></div>
     </div>
   </div>
   <div id="pdf-render-scratch" style="position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1;"></div>

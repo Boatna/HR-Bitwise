@@ -41,6 +41,17 @@ function showToast(message, type = 'info', durationMs = 4500) {
   }
 }
 
+// หลอดสถานะในกล่องโหลด: ไม่ส่ง percent = แถบวิ่ง (ไม่รู้ว่าเหลือเท่าไร)
+function setLoadingProgress(percent) {
+  const fill = document.getElementById('global-progress-fill');
+  const label = document.getElementById('global-progress-label');
+  if (!fill || !label) return;
+  const known = typeof percent === 'number';
+  fill.classList.toggle('indeterminate', !known);
+  fill.style.width = known ? Math.min(100, Math.max(0, percent)) + '%' : '';
+  label.textContent = known ? Math.round(percent) + '%' : 'กรุณารอสักครู่ อย่าปิดหน้านี้';
+}
+
 function escapeHtml(str) {
   if (str === undefined || str === null) return '';
   return String(str)
@@ -97,7 +108,7 @@ function buildApplicantFolderName(applicant) {
     : [];
   let name = parts.join(' ').replace(/\s+/g, ' ').trim();
   name = name.replace(/[\/\\:*?"<>|]/g, '').trim();
-  if (!name) name = a.id || ('ผู้สมัคร_' + Date.now()); else if (a.id) name = name.substring(0, 70) + ' (' + a.id + ')';
+  if (!name) name = a.id || ('ผู้สมัคร_' + Date.now()); else if (a.id) name = name.substring(0, 70) + ' (' + a.id + ')'; // ต่อรหัส กันคนชื่อซ้ำใช้โฟลเดอร์เดียวกัน
   return name;
 }
 
@@ -182,7 +193,7 @@ function formatGasFetchError_(err, url) {
   return msg;
 }
 
-async function callGasApi(url, payload, timeoutMs = 45000) {
+async function callGasApi(url, payload, timeoutMs = 45000) { // ต้องนานกว่าเวลารอล็อกฝั่งเซิร์ฟเวอร์ (30 วินาที)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
