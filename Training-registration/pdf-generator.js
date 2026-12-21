@@ -1,7 +1,8 @@
-﻿const OFFICIAL_FORM_PADDING = '8mm 12mm 7mm 12mm';
-const OFFICIAL_FORM_FONT_MAX_PX = 14;
+﻿// ค่าระยะเทียบจากแบบฟอร์มตัวอย่างของ กพร.
+const OFFICIAL_FORM_PADDING = '7mm 9mm 5mm 14mm';
+const OFFICIAL_FORM_FONT_MAX_PX = 11;
 const OFFICIAL_FORM_FONT_MIN_PX = 9;
-const OFFICIAL_FORM_LINE_HEIGHT = 1.55;
+const OFFICIAL_FORM_LINE_HEIGHT = 2.2;
 
 const PDF_THAI_MONTHS = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -72,14 +73,14 @@ function pdfAbsoluteUrl(path) {
 const OFFICIAL_FORM_CSS = `
 #official-form-printable{font-family:'Sarabun','TH Sarabun PSK','Angsana New',sans-serif;font-size:13px;line-height:1.55;color:#000;background:#fff;display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;text-align:left;}
 #official-form-printable *{box-sizing:border-box;}
-#official-form-printable .of-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.45em;}
-#official-form-printable .of-side{flex:none;width:27mm;height:31mm;display:flex;align-items:center;}
+#official-form-printable .of-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:.45em;}
+#official-form-printable .of-side{flex:none;width:27mm;height:28mm;display:flex;align-items:center;}
 #official-form-printable .of-side-r{justify-content:flex-end;}
 #official-form-printable .of-logo{height:25mm;width:auto;max-width:27mm;object-fit:contain;display:block;}
-#official-form-printable .of-title{flex:1 1 auto;text-align:center;font-weight:700;font-size:1.32em;line-height:1.4;padding:0 2mm;}
-#official-form-printable .of-photo{width:25mm;height:31mm;border:1px solid #333;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.72em;line-height:1.3;color:#555;}
+#official-form-printable .of-title{flex:1 1 auto;text-align:center;font-weight:700;font-size:1.3em;line-height:1.4;padding:0 0 3mm;white-space:nowrap;}
+#official-form-printable .of-photo{width:23mm;height:28mm;background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid #333;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.72em;line-height:1.3;color:#555;}
 #official-form-printable .of-photo-empty{border:1px dashed #777;}
-#official-form-printable .of-photo img{width:100%;height:100%;object-fit:cover;display:block;}
+
 #official-form-printable .of-b{font-weight:700;}
 #official-form-printable .of-row{display:flex;align-items:baseline;}
 #official-form-printable .of-l{flex:none;white-space:nowrap;margin-right:.35em;}
@@ -93,10 +94,12 @@ const OFFICIAL_FORM_CSS = `
 #official-form-printable .of-ind2{padding-left:13mm;}
 #official-form-printable .of-opt{display:inline-block;white-space:nowrap;margin-right:.85em;}
 #official-form-printable .of-opt.w{display:inline;white-space:normal;}
-#official-form-printable .of-cb{display:inline-block;width:.78em;height:.78em;border:.09em solid #000;border-radius:.05em;box-shadow:.07em .07em 0 #000;position:relative;vertical-align:-.05em;margin-right:.4em;}
+#official-form-printable .of-cb{display:inline-block;width:.78em;height:.78em;border:solid #000;border-width:.09em .17em .17em .09em;border-radius:.05em;position:relative;vertical-align:-.05em;margin-right:.4em;}
 #official-form-printable .of-rb{margin-right:.3em;}
 #official-form-printable .of-rbm{display:inline-block;width:.78em;height:.78em;position:relative;vertical-align:-.1em;}
 #official-form-printable .of-cb.on::after,#official-form-printable .of-rbm.on::after{content:'';position:absolute;left:.22em;top:-.14em;width:.3em;height:.6em;border:solid #000;border-width:0 .13em .13em 0;transform:rotate(45deg);}
+#official-form-printable .of-tight .of-opt{margin-right:.3em;}
+#official-form-printable .of-tight .of-cb{margin-right:.25em;}
 #official-form-printable .of-spacer{flex:1 1 auto;min-height:2mm;}
 #official-form-printable .of-sign{display:flex;border:1px solid #000;}
 #official-form-printable .of-sign>div{padding:2.2mm 3mm;}
@@ -190,11 +193,12 @@ function renderOfficialFormHTML(data) {
   const logoUrl = esc(pdfAbsoluteUrl('assets/dsd-logo.png'));
   const logoFallback = esc(pdfAbsoluteUrl('assets/BW-HR.png'));
   const photoBox = photoSrc
-    ? `<div class="of-photo"><img src="${esc(photoSrc)}" alt="" onerror="this.style.display='none'"></div>`
-    : `<div class="of-photo of-photo-empty">รูปถ่าย<br>1-1.5 นิ้ว</div>`;
+    // ใช้ภาพพื้นหลัง เพราะ html2canvas ไม่รองรับ object-fit (รูปจะถูกยืดจนเพี้ยน)
+    ? `<div class="of-photo" style="background-image:url('${esc(String(photoSrc).replace(/["'\\\s]/g, ''))}')"></div>`
+    : `<div class="of-photo of-photo-empty">รูปถ่าย<br>1 นิ้ว</div>`;
 
-  const c1 = 'width:36mm;';
-  const c2 = 'width:34mm;';
+  const c1 = 'width:13.5em;';
+  const c2 = 'width:12em;';
 
   return `
   <div id="official-form-printable" style="width:210mm;height:297mm;padding:${OFFICIAL_FORM_PADDING};">
@@ -243,7 +247,7 @@ function renderOfficialFormHTML(data) {
     </div>
     ${ROW(L('สาขา'), V(d.educationMajor, 1, 10))}
     <div class="of-hang">
-      ${L('สภาพร่างกาย', 'width:22mm;')}${OPT(d.bodyCondition === 'ปกติ', 'ปกติ')}${OPT(d.bodyCondition === 'พิการ', 'พิการ (')}
+      ${L('สภาพร่างกาย', 'width:10em;')}${OPT(d.bodyCondition === 'ปกติ', 'ปกติ')}${OPT(d.bodyCondition === 'พิการ', 'พิการ (')}
       <div class="of-opts">
         ${disabilityList.map((x, i) => OPT(d.bodyCondition === 'พิการ' && disabilities.includes(x), x + (i === disabilityList.length - 1 ? ')' : ''))).join('')}
       </div>
@@ -270,14 +274,14 @@ function renderOfficialFormHTML(data) {
     </div>
     <div class="of-ind">${ROW(L('อาชีพ'), V(isEmployed ? d.occupation : '', 3, 6), L('ตำแหน่ง'), V(isEmployed ? d.position : '', 3, 6), L('อายุงาน'), V(isEmployed ? d.workExperienceYears : '', 1, 3), L('ปี'))}</div>
     <div class="of-ind">${ROW(L('สถานที่ทำงาน ชื่อหน่วยงาน'), V(isEmployed ? d.workplaceName : '', 3, 8), L('จังหวัด'), V(isEmployed ? d.workplaceProvince : '', 2, 5), L('โทรศัพท์'), V(isEmployed ? formatPhoneNumber(d.workplacePhone) : '', 2, 6))}</div>
-    <div class="of-ind">
+    <div class="of-ind of-tight">
       <div>${L('กลุ่มอุตสาหกรรมที่ทำงาน')}${PDF_INDUSTRY_GROUPS.slice(0, 3).map(industryOpt).join('')}</div>
       <div>${PDF_INDUSTRY_GROUPS.slice(3).map(industryOpt).join('')}</div>
     </div>
     <div class="of-hang of-ind">
       ${L('<span class="of-b">2.2 ผู้ที่ไม่มีงานทำ</span>')}
-      <div class="of-opts">
-        ${OPT(unReason === 'อยู่ระหว่างหางาน' || unReason === 'อยู่ในระหว่างหางาน', 'อยู่ระหว่างหางาน')}${OPT(unReason === 'นักเรียน/นักศึกษา', 'นักเรียน/นักศึกษา')}${OPT(unReason === 'ผู้ประกันตนที่ถูกเลิกจ้าง', 'ผู้ประกันตนที่ถูกเลิกจ้าง')}${OPT(unReason === 'ผู้ต้องขัง', 'ผู้ต้องขัง')}${OPT(unReason === 'ทหารก่อนปลด', 'ทหารก่อนปลด')}${OPT(Boolean(unOther), `อื่น ๆ ระบุ ${I(unOther, 9)}`, 'w')}
+      <div class="of-opts of-tight">
+        ${OPT(unReason === 'อยู่ระหว่างหางาน' || unReason === 'อยู่ในระหว่างหางาน', 'อยู่ระหว่างหางาน')}${OPT(unReason === 'นักเรียน/นักศึกษา', 'นักเรียน/นักศึกษา')}${OPT(unReason === 'ผู้ประกันตนที่ถูกเลิกจ้าง', 'ผู้ประกันตนที่ถูกเลิกจ้าง')}${OPT(unReason === 'ผู้ต้องขัง', 'ผู้ต้องขัง')}${OPT(unReason === 'ทหารก่อนปลด', 'ทหารก่อนปลด')}${OPT(Boolean(unOther), `อื่น ๆ ระบุ ${I(unOther, 7)}`, 'w')}
       </div>
     </div>
 
@@ -525,7 +529,16 @@ async function renderElementToA4Pdf(element) {
     throw new Error('ไม่พบไลบรารี jsPDF กรุณาตรวจสอบว่าไฟล์ index.html/admin.html โหลดสคริปต์ jsPDF แล้ว');
   }
 
-  const canvas = await html2canvas(element, buildHtml2CanvasOptions(element));
+  // Tailwind ตั้ง img เป็น block ทำให้ html2canvas วัดเส้นฐานตัวอักษรผิด (ข้อความเลื่อนลงทับเส้นประ)
+  const fixStyle = document.createElement('style');
+  fixStyle.textContent = 'body > div > img, body > img { display: inline-block !important; }';
+  document.head.appendChild(fixStyle);
+  let canvas;
+  try {
+    canvas = await html2canvas(element, buildHtml2CanvasOptions(element));
+  } finally {
+    fixStyle.remove();
+  }
   const imgData = canvas.toDataURL('image/jpeg', 0.95);
 
   const pdf = new JsPdfCtor({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });

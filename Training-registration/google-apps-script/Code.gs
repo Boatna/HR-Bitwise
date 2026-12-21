@@ -228,6 +228,10 @@ function setupSheets() {
   let sheetApp = ss.getSheetByName('Applicants');
   if (!sheetApp) sheetApp = ss.insertSheet('Applicants');
   const headers = APPLICANT_FIELDS.map(f => f.header);
+  // ชีตใหม่มีแค่ 26 คอลัมน์ แต่ตารางผู้สมัครใช้มากกว่านั้น
+  if (sheetApp.getMaxColumns() < headers.length) {
+    sheetApp.insertColumnsAfter(sheetApp.getMaxColumns(), headers.length - sheetApp.getMaxColumns());
+  }
   sheetApp.getRange(1, 1, 1, headers.length).setValues([headers]);
   sheetApp.getRange(1, 1, 1, headers.length)
     .setFontWeight('bold').setBackground('#0284c7').setFontColor('#ffffff');
@@ -275,6 +279,37 @@ function ensureSheets_(ss) {
   if (!sApp || !spreadsheet.getSheetByName('CalendarEvents') || !spreadsheet.getSheetByName('Managers') ||
       sApp.getLastColumn() < APPLICANT_FIELDS.length) {
     setupSheets();
+  }
+}
+
+// ตั้งชีตใหม่ทั้งหมด: เปลี่ยนชื่อชีตเดิมเป็นชีตสำรอง (ไม่ลบข้อมูล) แล้วสร้างใหม่ โดยคงรายชื่อผู้ดูแลและ PIN เดิม
+function resetSheets() {
+  const ss = getSS_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const stamp = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyyMMdd_HHmmss');
+    const backups = {};
+    ['Applicants', 'CalendarEvents', 'Managers'].forEach(name => {
+      const sheet = ss.getSheetByName(name);
+      if (sheet) {
+        sheet.setName(name + '_backup_' + stamp);
+        backups[name] = sheet;
+      }
+    });
+    setupSheets();
+    const oldMgr = backups.Managers;
+    if (oldMgr && oldMgr.getLastRow() > 1) {
+      const rows = oldMgr.getRange(2, 1, oldMgr.getLastRow() - 1, HEADERS_MANAGERS.length).getDisplayValues();
+      const newMgr = ss.getSheetByName('Managers');
+      ensureRows_(newMgr, rows.length + 1);
+      const range = newMgr.getRange(2, 1, rows.length, HEADERS_MANAGERS.length);
+      range.setNumberFormat('@');
+      range.setValues(rows);
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -623,7 +658,8 @@ function doGet(e) {
       const rows = data.slice(1).filter(r => r[0]);
       const tz = ss.getSpreadsheetTimeZone();
       const events = rows.map(r => ({
-        id: r[0], date: normalizeMaybeDate_(r[1], tz), title: r[2], responsible: r[3], location: r[4], details: r[5]
+        id: plainCell_(r[0]), date: normalizeMaybeDate_(r[1], tz), title: plainCell_(r[2]),
+        responsible: plainCell_(r[3]), location: plainCell_(r[4]), details: plainCell_(r[5])
       }));
       return createJsonResponse({ status: 'success', data: events });
     }
@@ -639,7 +675,8 @@ function doGet(e) {
   }
 }
 
-const LOCK_REQUIRED_ACTIONS = ['addApplicant', 'updateAttendance', 'addEvent'];
+// verifyManagerPin ต้องล็อกด้วย ไม่เช่นนั้นยิงพร้อมกันหลายคำขอจะหลบตัวนับ PIN ผิดได้
+const LOCK_REQUIRED_ACTIONS = ['addApplicant', 'updateAttendance', 'addEvent', 'verifyManagerPin'];
 const AUTH_REQUIRED_POST_ACTIONS = ['updateAttendance', 'addEvent'];
 
 function doPost(e) {
@@ -658,7 +695,7 @@ function doPost(e) {
     let lock = null;
     if (LOCK_REQUIRED_ACTIONS.indexOf(action) !== -1) {
       lock = LockService.getScriptLock();
-      const gotLock = lock.tryLock(15000); // รอสูงสุด 15 วินาที
+      const gotLock = lock.tryLock(30000); // รอสูงสุด 30 วินาที (เผื่อมีผู้สมัครส่งพร้อมกันหลายคน)
       if (!gotLock) {
         return createJsonResponse({
           status: 'error',
@@ -678,6 +715,9 @@ function doPost(e) {
         if (d.idCard && !/^\d{13}$/.test(String(d.idCard).replace(/\D/g, ''))) {
           return createJsonResponse({ status: 'error', message: 'รูปแบบเลขบัตรประชาชนไม่ถูกต้อง (ต้องเป็นตัวเลข 13 หลัก)' });
         }
+        if (!d.firstName || !d.lastName) {
+          return createJsonResponse({ status: 'error', message: 'กรุณากรอกชื่อและนามสกุล' });
+        }
         const sheet = ss.getSheetByName('Applicants');
         if (!d.id) {
           return createJsonResponse({ status: 'error', message: 'ไม่พบรหัสผู้สมัคร (id)' });
@@ -693,7 +733,7 @@ function doPost(e) {
             }
           }
         }
-        const rowValues = buildApplicantRow(d);
+        const rowValues = buildApplicantRow(d).map(safeCell_);
         ensureRows_(sheet, lastRow + 1);
         const targetRange = sheet.getRange(lastRow + 1, 1, 1, rowValues.length);
         targetRange.setNumberFormat('@'); // บังคับเป็นข้อความ (เบอร์โทร/เลขบัตร/รหัสไปรษณีย์ไม่ถูกตัดเลข 0)
@@ -747,7 +787,7 @@ function doPost(e) {
         ensureRows_(sheet, lastRow + 1);
         const targetRange = sheet.getRange(lastRow + 1, 1, 1, rowValues.length);
         targetRange.setNumberFormat('@');
-        targetRange.setValues([rowValues]);
+        targetRange.setValues([rowValues.map(safeCell_)]);
         return createJsonResponse({ status: 'success', message: 'บันทึกกิจกรรมสำเร็จ' });
       }
 
@@ -770,11 +810,23 @@ function doPost(e) {
 
       return createJsonResponse({ status: 'invalid_action', message: 'ไม่รู้จัก action: ' + action });
     } finally {
-      if (lock) lock.releaseLock();
+      if (lock) {
+        // เขียนลงชีตให้เสร็จจริงก่อนปล่อยล็อก กันคำขอถัดไปเขียนทับแถวเดิม
+        try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+      }
     }
   } catch (error) {
     return createJsonResponse({ status: 'error', message: error.toString() });
   }
+}
+
+// กันข้อความจากผู้ใช้ถูกชีตตีความเป็นสูตร (เช่น =IMPORTXML(...)) โดยเติม ' นำหน้า
+function safeCell_(v) {
+  return (typeof v === 'string' && v.length > 1 && /^[=+\-@]/.test(v)) ? "'" + v : v; // "-" ตัวเดียวไม่ต้องเติม
+}
+
+function plainCell_(v) {
+  return (typeof v === 'string' && /^'[=+\-@]/.test(v)) ? v.substring(1) : v;
 }
 
 function createJsonResponse(obj) {
@@ -827,4 +879,4 @@ function sanitizeApplicant_(d) {
   }
   out.attended = false;
   return out;
-}
+} 

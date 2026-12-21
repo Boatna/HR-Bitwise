@@ -9,6 +9,7 @@ let applicants = [];
 let isSubmittingForm = false;
 let pendingSubmissionId = '';
 let pendingUploadCache = {};
+let pendingPersonKey = '';
  
 document.addEventListener('DOMContentLoaded', async () => {
   await initApplicantsData();
@@ -16,6 +17,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupAddressDropdowns();
   const birthEl = document.getElementById('birthDate');
   if (birthEl) birthEl.max = localDateStr(new Date());
+  ['birthDate', 'startDate', 'endDate'].forEach(id => {
+    const el = document.getElementById(id);
+    el?.addEventListener('change', () => {
+      const m = el.value.match(/^(\d{4})(-\d{2}-\d{2})$/);
+      if (m && Number(m[1]) >= 2400 && Number(m[1]) < 2700) el.value = (Number(m[1]) - 543) + m[2];
+    });
+  });
 });
  
 function loadLocalApplicants() {
@@ -339,6 +347,15 @@ async function handleFormSubmit(e) {
   e.preventDefault();
   if (isSubmittingForm) return;
 
+  for (const [fieldId, fieldName] of [['firstName', 'ชื่อ'], ['lastName', 'นามสกุล']]) {
+    const el = document.getElementById(fieldId);
+    if (!(el?.value || '').trim()) {
+      alert(`กรุณากรอก${fieldName}`);
+      el?.focus();
+      return;
+    }
+  }
+
   const idCardEl = document.getElementById('idCard');
   const idCardDigits = (idCardEl?.value || '').replace(/\D/g, '');
   const nationalityVal = (document.getElementById('nationality')?.value || '').trim();
@@ -441,6 +458,13 @@ async function handleFormSubmit(e) {
   const thaiYear = now.getFullYear() + 543;
   const dateStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${thaiYear}`;
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  // ใช้รหัสเดิมเฉพาะเมื่อเป็นคนเดิม กันคนถัดไป (เครื่องเดียวกัน) ถูกมองว่าส่งซ้ำแล้วข้อมูลหาย
+  const personKey = ['firstName', 'lastName', 'idCard'].map(id => (document.getElementById(id)?.value || '').trim()).join('|');
+  if (personKey !== pendingPersonKey) {
+    pendingSubmissionId = '';
+    pendingUploadCache = {};
+    pendingPersonKey = personKey;
+  }
   const newId = pendingSubmissionId || `BW-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getTime()).slice(-6)}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
   if (pendingSubmissionId !== newId) {
     pendingUploadCache = {};
@@ -608,6 +632,9 @@ async function handleFormSubmit(e) {
       }
     } catch (err) {
       console.warn('อัปโหลดไฟล์ขึ้น Google Drive ไม่สำเร็จ:', err);
+      showLoading(false);
+      if (!confirm('อัปโหลดไฟล์แนบไม่สำเร็จ\n\nกด "ตกลง" เพื่อส่งใบสมัครต่อ (ต้องส่งไฟล์ให้เจ้าหน้าที่ภายหลัง)\nกด "ยกเลิก" เพื่อกลับไปลองใหม่')) return;
+      showLoading(true, 'กำลังเตรียมข้อมูลใบสมัคร...');
     }
   }
  
@@ -622,7 +649,7 @@ async function handleFormSubmit(e) {
     showLoading(true, 'กำลังบันทึกข้อมูลลง Google Sheet...');
     const payloadForSheet = Object.assign({}, newApplicant);
     delete payloadForSheet.photoDataUrl;
-    const result = await callGasApi(sheetUrl, { action: 'addApplicant', data: payloadForSheet }, 45000);
+    const result = await callGasApi(sheetUrl, { action: 'addApplicant', data: payloadForSheet }, 60000);
     sheetOk = Boolean(result && result.status === 'success');
     sheetMsg = (result && result.message) || '';
   } catch (err) {

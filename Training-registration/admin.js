@@ -70,6 +70,7 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
 
   try {
     const applicantsResult = await fetchGasApi(withAuthToken(buildGasUrl(sheetUrl, 'getApplicants')));
+    if (!isAuthenticated) return false;
     if (applicantsResult && applicantsResult.status === 'unauthorized') {
       if (isAuthenticated) {
         forceAdminLogout('เซสชันผู้ดูแลระบบหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -104,6 +105,7 @@ async function syncFromGoogleSheet(sheetUrl, opts) {
 
   try {
     const eventsResult = await fetchGasApi(withAuthToken(buildGasUrl(sheetUrl, 'getCalendarEvents')));
+    if (!isAuthenticated) return false;
     if (eventsResult && eventsResult.status === 'unauthorized') {
       if (isAuthenticated) {
         forceAdminLogout('เซสชันผู้ดูแลระบบหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -187,7 +189,7 @@ function setupPinLock() {
 
     let result;
     try {
-      result = await callGasApi(GAS_WEB_APP_URL, { action: 'verifyManagerPin', pin: pinToCheck }, 20000);
+      result = await callGasApi(GAS_WEB_APP_URL, { action: 'verifyManagerPin', pin: pinToCheck }, 45000);
     } catch (err) {
       result = { status: 'error', message: String(err) };
     }
@@ -602,10 +604,10 @@ function renderApplicantsTable() {
     const fullName = `${a.title || ''} ${a.firstName || ''} ${a.lastName || ''}`.toLowerCase();
     const termDigits = searchTerm.replace(/\D/g, '');
     const matchSearch = fullName.includes(searchTerm)
-      || (a.id || '').toLowerCase().includes(searchTerm)
-      || (a.idCard || '').includes(searchTerm)
-      || (termDigits.length >= 3 && ((a.idCard || '').replace(/\D/g, '').includes(termDigits) || formatPhoneNumber(a.phone).replace(/\D/g, '').includes(termDigits)))
-      || (a.course || '').toLowerCase().includes(searchTerm);
+      || String(a.id || '').toLowerCase().includes(searchTerm)
+      || String(a.idCard || '').includes(searchTerm)
+      || (termDigits.length >= 3 && (String(a.idCard || '').replace(/\D/g, '').includes(termDigits) || formatPhoneNumber(a.phone).replace(/\D/g, '').includes(termDigits)))
+      || String(a.course || '').toLowerCase().includes(searchTerm);
     const matchStatus = statusTerm === 'all' 
       ? true 
       : statusTerm === 'attended' ? a.attended === true : a.attended !== true;
@@ -717,6 +719,7 @@ async function previewApplicantForm(applicantId) {
 
   showLoading(true);
   let resolvedApp = app;
+  lastFileFetchStatus = '';
   try {
     resolvedApp = await resolveApplicantPhotoForRender(app);
   } catch (err) {
@@ -724,6 +727,8 @@ async function previewApplicantForm(applicantId) {
   } finally {
     showLoading(false);
   }
+
+  if (!isAuthenticated) return;
 
   if (typeof lastFileFetchStatus !== 'undefined' && lastFileFetchStatus === 'unauthorized') {
     forceAdminLogout((typeof lastFileFetchError !== 'undefined' && lastFileFetchError) || 'เซสชันผู้ดูแลระบบหมดอายุ กรุณาเข้าสู่ระบบด้วยรหัส PIN อีกครั้ง');
@@ -736,6 +741,11 @@ async function previewApplicantForm(applicantId) {
   container.innerHTML = `${photoWarn}<div class="a4-page-screen-wrapper">${renderOfficialFormHTML(resolvedApp)}</div>`;
   modal.classList.remove('hidden');
   modal.classList.add('flex');
+  document.getElementById('modal-print-btn').onclick = () => printApplicantForm(resolvedApp);
+  document.getElementById('modal-download-btn').onclick = () => downloadApplicantPDF(resolvedApp);
+  const saveDriveBtn = document.getElementById('modal-save-drive-btn');
+  if (saveDriveBtn) saveDriveBtn.onclick = () => saveApplicantPdfToDrive(resolvedApp);
+  markNotificationSeen(app.id);
 
   const previewFormEl = container.querySelector('#official-form-printable');
   if (previewFormEl && typeof fitOfficialFormToA4 === 'function') {
@@ -744,12 +754,6 @@ async function previewApplicantForm(applicantId) {
     }
     fitOfficialFormToA4(previewFormEl);
   }
-
-  document.getElementById('modal-print-btn').onclick = () => printApplicantForm(resolvedApp);
-  document.getElementById('modal-download-btn').onclick = () => downloadApplicantPDF(resolvedApp);
-  const saveDriveBtn = document.getElementById('modal-save-drive-btn');
-  if (saveDriveBtn) saveDriveBtn.onclick = () => saveApplicantPdfToDrive(resolvedApp);
-  markNotificationSeen(app.id);
 }
 
 function closePdfPreviewModal() {
@@ -918,6 +922,7 @@ async function refreshFromSheetButton() {
   renderCalendar();
   updateNotificationsUI();
   showLoading(false);
+  if (!isAuthenticated) return;
   if (ok) {
     updateLastSyncDisplay(true);
     if (typeof showToast === 'function') showToast(`อัปเดตข้อมูลล่าสุดแล้ว (${applicants.length} รายการ)`, 'success');

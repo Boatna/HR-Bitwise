@@ -97,7 +97,7 @@ function buildApplicantFolderName(applicant) {
     : [];
   let name = parts.join(' ').replace(/\s+/g, ' ').trim();
   name = name.replace(/[\/\\:*?"<>|]/g, '').trim();
-  if (!name) name = a.id || ('ผู้สมัคร_' + Date.now());
+  if (!name) name = a.id || ('ผู้สมัคร_' + Date.now()); else if (a.id) name = name.substring(0, 70) + ' (' + a.id + ')';
   return name;
 }
 
@@ -109,7 +109,7 @@ function withAuthToken(url) {
 }
 
 const GAS_URL_PATTERN = /^https:\/\/script\.google(usercontent)?\.com\//;
-const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbybQ9gpXdDh8edX1xB6olw_ONKanW0rvUsDw_s85c2r5-Dv5U57M3RCzGlP74z7oZOC/exec';
+const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwkt73k_fiyfzDYhiANKP_kRUGMgKmD2wLVea5qZFnG073m5k_mSaeAMYqaBZXWuiMxYw/exec';
 
 function syncDefaultGasUrlSnapshot_() {
   try {
@@ -182,7 +182,7 @@ function formatGasFetchError_(err, url) {
   return msg;
 }
 
-async function callGasApi(url, payload, timeoutMs = 25000) {
+async function callGasApi(url, payload, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
