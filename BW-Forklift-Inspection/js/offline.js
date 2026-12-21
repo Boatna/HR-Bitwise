@@ -19,23 +19,43 @@ function saveOfflineQueue(payload) {
   }
 }
 
+const REJECTED_KEY = 'fl_offline_rejected';
+const MAX_TRIES = 5;
+
 async function syncOfflineQueue() {
   if (offlineSyncing || !navigator.onLine || !TOKEN) return;
   offlineSyncing = true;
+  const uid = USER_ID;
   try {
-    const q = readQueue();
-    const mine = q.filter(x => (x.userId || USER_ID) === USER_ID);
-    if (!mine.length) return;
-    const keep = q.filter(x => (x.userId || USER_ID) !== USER_ID);
+    const mine = readQueue().filter(x => (x.userId || uid) === uid);
     let sent = 0, rejected = 0;
-    for (let i = 0; i < mine.length; i++) {
-      const r = await apiPost('submitCheck', { token: TOKEN, data: mine[i].data });
-      if (r.ok) { sent++; continue; }
-      if (r.network || r.code === 'AUTH') { keep.push(...mine.slice(i)); break; }
-      rejected++;
-      console.warn('Offline item rejected:', r.error || r.msg);
+    for (const item of mine) {
+      if (!TOKEN || USER_ID !== uid) break;
+      const r = await apiPost('submitCheck', { token: TOKEN, data: item.data });
+      if (!r.ok && (r.network || r.code === 'AUTH')) break;
+      // อ่านคิวใหม่ทุกครั้ง เพื่อไม่ทับรายการที่ถูกเพิ่มระหว่างรอเซิร์ฟเวอร์
+      const q = readQueue();
+      const i = q.findIndex(x => x.data.submitId === item.data.submitId);
+      if (i < 0) continue;
+      if (r.ok) {
+        sent++;
+        q.splice(i, 1);
+      } else {
+        q[i].tries = (q[i].tries || 0) + 1;
+        q[i].lastError = r.error || r.msg || '';
+        if (q[i].tries >= MAX_TRIES) {
+          // ไม่ลบทิ้ง: ย้ายไปเก็บแยกไว้ให้กู้คืนได้
+          try {
+            const bad = JSON.parse(localStorage.getItem(REJECTED_KEY) || '[]');
+            bad.push(q[i]);
+            localStorage.setItem(REJECTED_KEY, JSON.stringify(bad));
+            q.splice(i, 1);
+            rejected++;
+          } catch (e) { console.warn('keep rejected error', e); }
+        }
+      }
+      writeQueue(q);
     }
-    writeQueue(keep);
     if (sent) toast(_t('syncDone', { n: sent }), 4000);
     if (rejected) toast(_t('syncRejected', { n: rejected }), 6000);
   } catch (e) {

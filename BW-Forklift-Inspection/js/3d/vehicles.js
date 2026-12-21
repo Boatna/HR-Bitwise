@@ -187,8 +187,9 @@ function buildBaseReachTruck(g, has) {
 }
 
 function buildBaseWalkieStacker(g, has) {
-  const yel = () => M(0xf2b705, { roughness: 0.38, metalness: 0.12, envMapIntensity: 0.35 });
-  const yelDark = () => M(0xc99400, { roughness: 0.5, metalness: 0.12, envMapIntensity: 0.35 });
+  const lifto = isWalkieLifto(CUR.forklift); // LIFTO = คันสีส้ม, อีกรุ่น = คันสีเหลือง
+  const yel = () => M(lifto ? 0xe8641c : 0xf2b705, { roughness: 0.38, metalness: 0.12, envMapIntensity: 0.35 });
+  const yelDark = () => M(lifto ? 0xb84a0e : 0xc99400, { roughness: 0.5, metalness: 0.12, envMapIntensity: 0.35 });
   const blk = () => M(0x16191d, { metalness: 0.15, roughness: 0.6, envMapIntensity: 0.35 });
   const dgray = () => M(0x23282e, { metalness: 0.15, roughness: 0.65, envMapIntensity: 0.35 });
   const pad = () => M(0x0f1216, { roughness: 0.9, metalness: 0 });
@@ -237,6 +238,106 @@ function buildBase(g, elec, noSeat, subtype, has) {
   if (subtype === 'reach_truck') buildBaseReachTruck(g, has);
   else if (subtype === 'walkie_stacker') buildBaseWalkieStacker(g, has);
   else buildBaseCB(g, elec, subtype, has);
+  addDetails(g, elec, subtype);
   const list = ESSENTIAL_PARTS[subtype] || ESSENTIAL_PARTS.cb;
   list.forEach(k => { if (!has.has(k)) placePart(g, k, elec, subtype); });
+}
+
+/* ---------- รายละเอียดเพิ่มเติมของตัวรถแต่ละรุ่น ---------- */
+const paint = (c, r) => M(c, { roughness: r == null ? 0.45 : r, metalness: 0.15 });
+const glow = (c, i) => M(c, { emissive: c, emissiveIntensity: i == null ? 0.6 : i, roughness: 0.3 });
+
+// ซุ้มล้อครึ่งวงกลม (อยู่ในระนาบข้างรถ)
+function arch(g, R, t, mat, x, y, z) {
+  put(g, new THREE.TorusGeometry(R, t, 8, 32, PI), mat, x, y, z, 0, PI / 2);
+}
+
+function addDetails(g, elec, subtype) {
+  // ชิ้นที่บังอะไหล่ภายในต้องอยู่ในกลุ่ม cover เพื่อให้ซ่อนได้ตอนเลือกจุดตรวจ
+  const cover = g.children.find(o => o.userData.cover) || g;
+  if (subtype === 'reach_truck') detailReach(g, cover);
+  else if (subtype === 'walkie_stacker') detailWalkie(g, cover);
+  else detailCB(g, cover, elec);
+}
+
+function detailCB(g, cover, elec) {
+  const blk = paint(0x191d22, 0.7), gry = paint(0x4b535c);
+  const fx = elec ? 1.02 : 1.0;
+  [-1, 1].forEach(s => {
+    [-0.17, 0.17].forEach(d => arch(g, 0.57, 0.035, blk, s * (fx + d), 0.5, 0.9));
+    arch(g, 0.49, 0.04, bodyMat(), s * 0.99, 0.42, -1.3);
+    // มือจับขึ้นรถ
+    TB(g, [[s * 0.92, 1.3, 0.62], [s * 1.02, 1.45, 0.62], [s * 1.02, 2.05, 0.6], [s * 0.9, 2.2, 0.6]], 0.025, blk);
+    // ไฟทำงานด้านหลังบนหลังคา
+    RB(g, 0.18, 0.12, 0.1, blk, s * 0.62, 3.47, -1.38, 0.025);
+    BX(g, 0.13, 0.08, 0.015, glow(0xfff4d6), s * 0.62, 3.47, -1.438);
+  });
+  // ขอบมนและช่องระบายลมน้ำหนักถ่วง
+  CY(g, 0.07, 1.7, bodyMat(), 0, 1.68, -2.12, 'x');
+  RB(g, 1.22, 0.46, 0.03, blk, 0, 1.34, -2.255, 0.012);
+  for (let i = 0; i < 5; i++) BX(g, 1.12, 0.025, 0.03, gry, 0, 1.18 + i * 0.08, -2.275);
+  // คันควบคุมไฮดรอลิค 3 คัน ด้านขวาของคนขับ
+  [0xd92d20, 0x1d4ed8, 0x111418].forEach((c, i) => {
+    const x = -0.34 - i * 0.12;
+    CN(g, 0.025, 0.05, 0.08, blk, x, 1.58, 0.72);
+    CY(g, 0.014, 0.34, chrome(), x, 1.76, 0.72);
+    SP(g, 0.04, paint(c, 0.35), x, 1.94, 0.72);
+  });
+  if (elec) {
+    // ฝาช่องแบตเตอรี่และสัญลักษณ์ไฟฟ้า
+    const bolt = labelTex('⚡ ELECTRIC', '#ffffff', true, 384, 96, 56);
+    [-1, 1].forEach(s => decalPlane(cover, bolt, 0.6, 0.15, s * 0.83, 1.18, -0.75, s));
+  }
+}
+
+function detailReach(g, cover) {
+  const blk = paint(0x171b20, 0.65), wht = paint(0xf1f5f9);
+  [-1, 1].forEach(s => {
+    // รางเลื่อนเสา กระบอกดันเสา และแคร่เสา
+    BX(g, 0.05, 0.05, 1.55, chrome(), s * 0.66, 0.54, 1.35);
+    RB(g, 0.13, 0.34, 0.3, blk, s * 0.7, 0.68, 1.0, 0.03);
+    CY(g, 0.055, 0.45, blk, s * 0.42, 0.57, 0.55, 'z');
+    CY(g, 0.028, 0.35, chrome(), s * 0.42, 0.57, 0.9, 'z');
+    // ฝาครอบล้อหน้าและแถบคาดข้าง
+    arch(g, 0.23, 0.035, blk, s * 0.895, 0.205, 1.82);
+    BX(cover, 0.012, 0.07, 1.0, wht, s * 0.842, 0.62, -0.42);
+  });
+  // ฐานรองเบาะคนขับ
+  RB(g, 0.5, 0.86, 0.5, blk, 0, 0.93, -1.3, 0.08);
+  // กันชนหลังมน
+  CY(g, 0.11, 1.3, blk, 0, 0.3, -1.84, 'x');
+  [-1, 1].forEach(s => SP(g, 0.11, blk, s * 0.65, 0.3, -1.84));
+  // ตะแกรงกันของตกบนหลังคา ด้านหน้า
+  for (let i = -3; i <= 3; i++) CY(g, 0.012, 0.6, blk, i * 0.2, 3.5, 0.52);
+  CY(g, 0.018, 1.5, blk, 0, 3.2, 0.52, 'x');
+  // คอนโซล จอแสดงผล และจอยสติ๊กควบคุมงา
+  RB(g, 0.3, 0.3, 0.42, blk, -0.52, 1.22, 0.3, 0.05);
+  BX(g, 0.2, 0.012, 0.14, glow(0x0ea5a4, 0.5), -0.52, 1.378, 0.4);
+  [-0.6, -0.52, -0.44].forEach(x => {
+    CY(g, 0.012, 0.14, chrome(), x, 1.44, 0.18);
+    SP(g, 0.03, blk, x, 1.52, 0.18);
+  });
+  // ไฟเตือนคนเดินสีน้ำเงิน
+  RB(g, 0.14, 0.12, 0.14, blk, 0, 3.67, -1.76, 0.03);
+  SP(g, 0.045, glow(0x2563eb, 1), 0, 3.66, -1.83);
+}
+
+function detailWalkie(g, cover) {
+  const lifto = isWalkieLifto(CUR.forklift);
+  const blk = paint(0x16191d, 0.65), body = paint(lifto ? 0xe8641c : 0xf2b705, 0.38);
+  [-1, 1].forEach(s => {
+    // เสามุมมน สเกิร์ตกันกระแทก และคานรับล้อหน้า
+    CY(cover, 0.065, 0.86, body, s * 0.43, 0.97, 0.2);
+    CY(g, 0.045, 1.25, blk, s * 0.5, 0.14, -0.3, 'z');
+    SP(g, 0.045, blk, s * 0.5, 0.14, -0.925);
+    BX(g, 0.1, 0.09, lifto ? 0.9 : 1.6, blk, s * 0.23, 0.1, lifto ? 1.0 : 1.35);
+  });
+  const haz = decalPlane(g, hazardTex(), 0.8, 0.1, 0, 0.3, -1.025, 0);
+  haz.rotation.y = PI;
+  // กุญแจ หน้าจอระดับแบตเตอรี่
+  CY(cover, 0.045, 0.02, chrome(), 0.02, 1.5, -0.1);
+  BX(cover, 0.012, 0.035, 0.05, blk, 0.02, 1.525, -0.1);
+  [0, 1, 2, 3].forEach(i => BX(cover, 0.032, 0.008, 0.05, glow(i ? 0x22c55e : 0xf59e0b), -0.3 + i * 0.052, 1.538, -0.05));
+  // รุ่นงายาว: แผ่นยึดงา (ไม่มีเสายก)
+  if (!lifto) RB(g, 0.66, 0.34, 0.08, blk, 0, 0.27, 0.6, 0.02);
 }

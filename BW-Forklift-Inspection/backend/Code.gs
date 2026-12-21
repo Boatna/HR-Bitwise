@@ -180,7 +180,9 @@ function parseDate_(val) {
     : d;
 }
 
-const safeCell_ = v => { const t = s_(v); return /^[=+\-@]/.test(t) ? "'" + t : t; };
+// ข้อความอิสระ: ห้ามใช้ s_ เพราะจะตัด ".0" ท้ายข้อความ
+const text_ = v => (v == null ? '' : String(v).trim());
+const safeCell_ = v => { const t = text_(v); return /^[=+\-@]/.test(t) ? "'" + t : t; };
 const h_ = v => String(v == null ? '' : v)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -328,9 +330,16 @@ function itemsMatchKind_(items, kind) {
   return kind === 'electric' ? hasElec : !hasElec;
 }
 
-function itemsMatchSubtype_(items, sub) {
+function itemsMatchSubtype_(items, sub, forkliftId) {
   if (sub === 'walkie_stacker') {
-    return items.some(x => /belly|ป้องกันการชน|ฉุกเฉินกันชน|กันชน|แฮนด์บังคับ|คันบังคับ|ปุ่มควบคุมทิศทาง|dead-?man|สแต็กเกอร์|tiller/i.test(s_(x.Inspection_Point)));
+    const hasBelly = items.some(x => /belly|ป้องกันการชน|ฉุกเฉินกันชน|กันชน|แฮนด์บังคับ|คันบังคับ|ปุ่มควบคุมทิศทาง|dead-?man|สแต็กเกอร์|tiller/i.test(s_(x.Inspection_Point)));
+    if (!hasBelly) return false;
+    const variant = walkieVariant_(forkliftId, items);
+    const hasChain = items.some(x => /โซ่/i.test(s_(x.Inspection_Point)));
+    const hasMast = items.some(x => /เสา/i.test(s_(x.Inspection_Point)));
+    if (variant === 'walkie_lifto') return items.length === 10 && hasChain && hasMast;
+    if (variant === 'walkie_yellow') return items.length === 9 && !hasChain;
+    return true;
   }
   if (sub === 'reach_truck' || sub === 'electric') {
     return items.some(x => /ปลั๊กชาร์จ|ขั้วแบต|charge/i.test(s_(x.Inspection_Point))) &&
@@ -354,10 +363,28 @@ const WALKIE_LIFTO_IDS_ = {
   'EQ-PD-FL-033': 1
 };
 
-function isWalkieLifto_(forkliftId, items) {
+const WALKIE_YELLOW_IDS_ = {
+  'EQ-PD-FL-024': 1,
+  'EQ-PD-FL-025': 1,
+  'EQ-PD-FL-026': 1,
+  'EQ-PD-FL-027': 1,
+  'EQ-PD-FL-028': 1
+};
+
+function walkieVariant_(forkliftId, items) {
   const id = s_(forkliftId).toUpperCase();
-  if (WALKIE_LIFTO_IDS_[id]) return true;
-  return Array.isArray(items) && items.some(x => /โซ่|เสา/.test(s_(x && x.Inspection_Point != null ? x.Inspection_Point : x)));
+  if (WALKIE_LIFTO_IDS_[id]) return 'walkie_lifto';
+  if (WALKIE_YELLOW_IDS_[id]) return 'walkie_yellow';
+  if (Array.isArray(items) && items.length) {
+    return items.some(x => /โซ่|เสา/.test(s_(x && x.Inspection_Point != null ? x.Inspection_Point : x)))
+      ? 'walkie_lifto'
+      : 'walkie_yellow';
+  }
+  return 'walkie_lifto';
+}
+
+function isWalkieLifto_(forkliftId, items) {
+  return walkieVariant_(forkliftId, items) === 'walkie_lifto';
 }
 
 function resolveItemImage_(sub, point, forkliftId, items) {
@@ -389,7 +416,6 @@ function resolveItemImage_(sub, point, forkliftId, items) {
     if (/น้ำกลั่น/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg';
     if (/ขั้วแบต/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg';
     if (/ปลั๊ก|ชาร์จ/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Charging-plug.jpg';
-    if (/โซ่/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg';
     if (/เสา|งา/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg';
     if (/ล้อ|ยาง/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg';
     if (/ไฟ|แตร/i.test(p)) return 'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg';
@@ -452,20 +478,33 @@ function checklistFor_(m, cls, fls) {
   const kind = kindOf_(m);
   const by = byForklift_(cls);
   const own = by[m.Forklift_ID] || [];
+  const flUpper = s_(m.Forklift_ID).toUpperCase();
+  const isKnownWalkie = sub === 'walkie_stacker' && (WALKIE_LIFTO_IDS_[flUpper] || WALKIE_YELLOW_IDS_[flUpper]);
+  const variant = sub === 'walkie_stacker' ? walkieVariant_(m.Forklift_ID, own) : sub;
 
   let items = own;
-  if (!items.length) {
-    // 1. ค้นหา template ตาม subtype เดียวกัน
+  const ownMismatch = isKnownWalkie && own.length > 0 && !itemsMatchSubtype_(own, sub, m.Forklift_ID);
+
+  if (!items.length || ownMismatch) {
+    let prefix = m.Forklift_ID + '-CHK-';
+    if (own.length) {
+      const pm = s_(own[0].Item_ID).match(/^(.*-CHK-)\d+$/i);
+      if (pm) prefix = pm[1];
+    }
+    const id = n => prefix + String(n + 1).padStart(2, '0');
+
+    // 1. ค้นหา template ตาม subtype และ variant เดียวกัน (แยกสีส้ม 10 ข้อ / สีเหลือง 9 ข้อ)
     let tpl = null;
     for (let i = 0; i < fls.length && !tpl; i++) {
       const f = fls[i];
       if (f.Forklift_ID === m.Forklift_ID || subtypeOf_(f) !== sub) continue;
+      if (sub === 'walkie_stacker' && walkieVariant_(f.Forklift_ID, by[f.Forklift_ID]) !== variant) continue;
       const rows = by[f.Forklift_ID] || [];
-      if (rows.length && itemsMatchSubtype_(rows, sub)) tpl = rows;
+      if (rows.length && itemsMatchSubtype_(rows, sub, f.Forklift_ID)) tpl = rows;
     }
 
-    // 2. ถ้าไม่พบ template subtype เดียวกัน ให้ค้นหาตาม group (kind)
-    if (!tpl) {
+    // 2. ถ้าไม่พบ template subtype เดียวกัน (และไม่ใช่รถ Walkie ที่ระบุรุ่นไว้แล้ว) ให้ค้นหาตาม group (kind)
+    if (!tpl && sub !== 'walkie_stacker') {
       for (let i = 0; i < fls.length && !tpl; i++) {
         const f = fls[i];
         if (f.Forklift_ID === m.Forklift_ID || kindOf_(f) !== kind) continue;
@@ -474,7 +513,6 @@ function checklistFor_(m, cls, fls) {
       }
     }
 
-    const id = n => m.Forklift_ID + '-CHK-' + String(n + 1).padStart(2, '0');
     if (tpl) {
       items = tpl.map((c, i) => Object.assign({}, c, {
         Item_ID: id(i),
@@ -482,9 +520,10 @@ function checklistFor_(m, cls, fls) {
         Image_File: resolveItemImage_(sub, c.Inspection_Point, m.Forklift_ID, tpl) || s_(c.Image_File)
       }));
     } else {
-      // 3. ใช้รายการมาตรฐานตาม subtype
-      const inspectList = SEED_INSPECT_FORKLIFT[sub] || SEED_INSPECT_FORKLIFT[kind] || SEED_INSPECT_FORKLIFT.engine;
-      const imgList = SEED_IMG_FORKLIFT[sub] || SEED_IMG_FORKLIFT[m.Model_Type] || SEED_IMG_FORKLIFT[kind] || SEED_IMG_FORKLIFT.engine;
+      // 3. ใช้รายการมาตรฐานตาม subtype / variant
+      const seedKey = sub === 'walkie_stacker' ? variant : sub;
+      const inspectList = SEED_INSPECT_FORKLIFT[seedKey] || SEED_INSPECT_FORKLIFT[sub] || SEED_INSPECT_FORKLIFT[kind] || SEED_INSPECT_FORKLIFT.engine;
+      const imgList = SEED_IMG_FORKLIFT[seedKey] || SEED_IMG_FORKLIFT[sub] || SEED_IMG_FORKLIFT[m.Model_Type] || SEED_IMG_FORKLIFT[kind] || SEED_IMG_FORKLIFT.engine;
       items = inspectList.map((it, i) => ({
         Item_ID: id(i),
         Forklift_ID: m.Forklift_ID,
@@ -496,12 +535,14 @@ function checklistFor_(m, cls, fls) {
     }
   }
 
-  // เติมรูปภาพให้อัตโนมัติถ้าในชีตยังว่างอยู่ หรือยังชี้ไปที่รูป v.1/v.2 เดิมของรถ LIFTO
-  const isLifto = sub === 'walkie_stacker' && isWalkieLifto_(m.Forklift_ID, items);
+  // เติมรูปภาพให้อัตโนมัติถ้าในชีตยังว่างอยู่ หรือยังชี้ไปที่รูปไม่ตรงรุ่นของ Walkie stacker
+  const isLifto = sub === 'walkie_stacker' && variant === 'walkie_lifto';
+  const isYellow = sub === 'walkie_stacker' && variant === 'walkie_yellow';
   return items.map((c, i) => {
     const curImg = s_(c.Image_File);
     const isStaleLifto = isLifto && /Electric-Walkie-stacker-v\.[12]\//i.test(curImg);
-    const img = (!curImg || isStaleLifto)
+    const isStaleYellow = isYellow && /Electric-Walkie-stacker-(?:lifto|v\.2)\//i.test(curImg);
+    const img = (!curImg || isStaleLifto || isStaleYellow)
       ? (resolveItemImage_(sub, c.Inspection_Point, m.Forklift_ID, items) || curImg)
       : curImg;
     return Object.assign({}, c, { Image_File: img });
@@ -595,7 +636,7 @@ function submitCheck(token, d) {
       std: c.Standard_Criteria || '',
       result: isNg ? 'NG' : 'OK'
     };
-    if (isNg) row.detail = s_(ngDetails && ngDetails[c.Item_ID]).slice(0, 500);
+    if (isNg) row.detail = text_(ngDetails && ngDetails[c.Item_ID]).slice(0, 500);
     return row;
   });
 
@@ -606,12 +647,12 @@ function submitCheck(token, d) {
       if (noDetail.length) {
         throw new Error('กรุณาระบุรายละเอียดความผิดปกติ: ' + noDetail.map(x => x.point).join(', '));
       }
-    } else if (!s_(d.note)) {
+    } else if (!text_(d.note)) {
       throw new Error('กรุณาระบุหมายเหตุเมื่อพบจุดผิดปกติ (NG)');
     }
   }
 
-  const note = s_(d.note);
+  const note = text_(d.note);
   const remarkText = note || data.filter(x => x.result === 'NG' && x.detail)
     .map(x => x.point + ': ' + x.detail).join(' | ');
 
@@ -642,7 +683,11 @@ function submitCheck(token, d) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (dupKey && cache.get(dupKey)) {
+    // cache อยู่ได้สูงสุด 6 ชม. จึงตรวจ submitId ในชีตซ้ำด้วย (คิวออฟไลน์อาจส่งช้ากว่านั้น)
+    const lastRow = logSh.getLastRow();
+    const saved = dupKey && lastRow > 1 && logSh.getRange(2, 6, lastRow - 1, 1)
+      .createTextFinder('"submitId":' + JSON.stringify(s_(d.submitId))).findNext();
+    if (dupKey && (cache.get(dupKey) || saved)) {
       return { ok: true, duplicate: true, status: status, emailSent: true, message: 'ระบบบันทึกรายการนี้ไปแล้ว' };
     }
     logSh.appendRow([
@@ -651,7 +696,7 @@ function submitCheck(token, d) {
       u.id,
       m.Owner_Emp_ID,
       status,
-      JSON.stringify({ items: data, cleaning: cleaning }),
+      JSON.stringify({ items: data, cleaning: cleaning, submitId: s_(d.submitId) }),
       safeCell_(remarkText)
     ]);
     logSh.getRange(logSh.getLastRow(), 1).setNumberFormat('dd/MM/yyyy HH:mm');
@@ -940,7 +985,7 @@ function recentLogs_(maxRows) {
   return sh.getRange(last - n + 1, 1, n, colCount).getValues()
     .map(r => {
       const o = {};
-      headers.forEach((k, i) => { if (k) o[k] = r[i] instanceof Date ? r[i] : s_(r[i]); });
+      headers.forEach((k, i) => { if (k) o[k] = r[i] instanceof Date ? r[i] : (k === 'Remark' ? text_(r[i]) : s_(r[i])); });
       o.Timestamp = parseDate_(o.Timestamp);
       return o;
     })
@@ -977,6 +1022,7 @@ function getDashboard(token) {
       name: m.Forklift_Name,
       model: m.Model_Type,
       vehicleType: m.Vehicle_Type || (typeOf_(m).label || ''),
+      dept: cleanDept_(m.Department),
       loc: m.Location,
       capacity: m.Load_Capacity || '',
       owner: names[m.Owner_Emp_ID] || m.Owner_Emp_ID || '',
@@ -1082,8 +1128,33 @@ const SEED_INSPECT_FORKLIFT = {
     ['ระบบเบรค', '10. ระบบเบรค', 'แป้นเบรคทำงานปกติ ระบบเบรคไฟฟ้า/เบรคมือล็อกอยู่สนิทเมื่อจอดหรือปล่อยคันเร่ง']
   ],
 
+  walkie_lifto: [
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '1. ระดับน้ำกลั่นแบตเตอรี่', 'อยู่ระหว่างค่า Max-Min (เฉพาะแบตเตอรี่ชนิดที่ต้องเติมน้ำกลั่น)'],
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '2. ขั้วแบตเตอรี่', 'ต้องสะอาดยึดแน่น ไม่มีร่องรอยการไหม้'],
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '3. ปลั๊กชาร์จไฟ', 'ต้องอยู่ในสภาพเรียบร้อยไม่แตก'],
+    ['ระบบเสาและอุปกรณ์ยก', '4. เสาและงา', 'ต้องอยู่ในสภาพที่มั่นคงและแข็งแรง'],
+    ['ระบบเสาและอุปกรณ์ยก', '5. สภาพโซ่', 'ความตึงโซ่ต้องเท่ากันทั้ง 2 ข้าง'],
+    ['ระบบล้อและยาง', '6. สภาพล้อ + ยาง', 'ต้องไม่แตกและอยู่ในสภาพที่ใช้งานได้'],
+    ['ระบบไฟสัญญาณและอุปกรณ์เตือน', '7. ระบบไฟสัญญาณ + แตร', 'ไฟต้องติดทุกดวง สัญญาณแตรต้องดัง'],
+    ['ระบบเบรค', '8. ระบบเบรค', 'ต้องใช้งานได้ดีและเบรคต้องอยู่'],
+    ['ระบบควบคุมการขับเคลื่อน', '9. แฮนด์บังคับและปุ่มควบคุมทิศทาง', 'ต้องอยู่ในสภาพสมบูรณ์ ไม่แตกหักหรือหลวม ทำงานได้ตามปกติ'],
+    ['ระบบความปลอดภัย', '10. ปุ่มป้องกันการชน', 'สามารถสั่งให้รถหยุดหรือเคลื่อนที่ออกจากผู้ใช้งานได้ตามปกติ']
+  ],
+
+  walkie_yellow: [
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '1. ระดับน้ำกลั่นแบตเตอรี่', 'อยู่ระหว่างค่า Max-Min (เฉพาะแบตเตอรี่ชนิดที่ต้องเติมน้ำกลั่น)'],
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '2. ขั้วแบตเตอรี่', 'ต้องสะอาดยึดแน่น ไม่มีร่องรอยการไหม้'],
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '3. ปลั๊กชาร์จไฟ', 'ต้องอยู่ในสภาพเรียบร้อยไม่แตก'],
+    ['ระบบอุปกรณ์ยก', '4. งา', 'ต้องอยู่ในสภาพที่มั่นคงและแข็งแรง'],
+    ['ระบบล้อและยาง', '5. สภาพล้อ + ยาง', 'ต้องไม่แตกและอยู่ในสภาพที่ใช้งานได้'],
+    ['ระบบไฟสัญญาณและอุปกรณ์เตือน', '6. ระบบไฟสัญญาณ + แตร', 'ไฟต้องติดทุกดวง สัญญาณแตรต้องดัง'],
+    ['ระบบเบรค', '7. ระบบเบรค', 'ต้องใช้งานได้ดีและเบรคต้องอยู่'],
+    ['ระบบควบคุมการขับเคลื่อน', '8. ปุ่มควบคุมทิศทางเดินหน้า–ถอยหลัง', 'ต้องอยู่ในสภาพสมบูรณ์ ไม่แตกหักหรือหลวม ทำงานได้ตามปกติ'],
+    ['ระบบความปลอดภัย', '9. ปุ่มป้องกันการชน', 'สามารถสั่งให้รถหยุดหรือเคลื่อนที่ออกจากผู้ใช้งานได้ตามปกติ']
+  ],
+
   walkie_stacker: [
-    ['ระบบแบตเตอรี่และการชาร์จไฟ', '1. ระดับน้ำกลั่นแบตเตอรี่', 'ลูกลอยวัดระดับน้ำกลั่นลอยปกติ อยู่ระหว่างค่า Max-Min (เฉพาะแบตเตอรี่ชนิดที่ต้องเติมน้ำกลั่น)'],
+    ['ระบบแบตเตอรี่และการชาร์จไฟ', '1. ระดับน้ำกลั่นแบตเตอรี่', 'อยู่ระหว่างค่า Max-Min (เฉพาะแบตเตอรี่ชนิดที่ต้องเติมน้ำกลั่น)'],
     ['ระบบแบตเตอรี่และการชาร์จไฟ', '2. ขั้วแบตเตอรี่', 'ต้องสะอาดยึดแน่น ไม่มีร่องรอยการไหม้'],
     ['ระบบแบตเตอรี่และการชาร์จไฟ', '3. ปลั๊กชาร์จไฟ', 'ต้องอยู่ในสภาพเรียบร้อยไม่แตก'],
     ['ระบบเสาและอุปกรณ์ยก', '4. เสาและงา', 'ต้องอยู่ในสภาพที่มั่นคงและแข็งแรง'],
@@ -1176,6 +1247,29 @@ const SEED_IMG_FORKLIFT = {
     'Electric-Reach-Truck/electric-lights-horn.jpg',
     'Electric-Reach-Truck/electric-brake.jpg'
   ],
+  walkie_lifto: [
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/distilled-water-level-battery.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/battery-terminal.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/charging-plug.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/mast-and-forks.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/wheels-and-tires.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/signal-lights-and-horn.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/brake-system.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/forward-reverse-control-button.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/anti-collision-button.jpg'
+  ],
+  walkie_yellow: [
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Distilled-water-level-battery.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Battery-terminal.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Charging-plug.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forward–reverse-control-button.jpg',
+    'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Anti-collision-button.jpg'
+  ],
   walkie_stacker: [
     'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/distilled-water-level-battery.jpg',
     'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/battery-terminal.jpg',
@@ -1256,8 +1350,8 @@ function seedForkliftSample(force) {
   if (!force && (clSh.getLastRow() > 1 || cnSh.getLastRow() > 1)) {
     throw new Error('ชีต Checklist/Cleaning มีข้อมูลอยู่แล้ว ถ้าต้องการล้างและสร้างใหม่ให้รัน seedForkliftSampleForce');
   }
-  if (clSh.getLastRow() > 1) clSh.deleteRows(2, clSh.getLastRow() - 1);
-  if (cnSh.getLastRow() > 1) cnSh.deleteRows(2, cnSh.getLastRow() - 1);
+  if (clSh.getLastRow() > 1) clSh.getRange(2, 1, clSh.getLastRow() - 1, clSh.getLastColumn()).clearContent();
+  if (cnSh.getLastRow() > 1) cnSh.getRange(2, 1, cnSh.getLastRow() - 1, cnSh.getLastColumn()).clearContent();
 
   const clRows = [];
   const cnRows = [];
@@ -1265,8 +1359,9 @@ function seedForkliftSample(force) {
   ms.forEach(m => {
     const sub = subtypeOf_(m);
     const kind = kindOf_(m);
-    const inspectList = SEED_INSPECT_FORKLIFT[sub] || (kind === 'electric' ? SEED_INSPECT_FORKLIFT.reach_truck : SEED_INSPECT_FORKLIFT.engine);
-    const imgList = SEED_IMG_FORKLIFT[sub] || (kind === 'electric' ? SEED_IMG_FORKLIFT.reach_truck : SEED_IMG_FORKLIFT.engine);
+    const seedKey = sub === 'walkie_stacker' ? walkieVariant_(m.Forklift_ID) : sub;
+    const inspectList = SEED_INSPECT_FORKLIFT[seedKey] || SEED_INSPECT_FORKLIFT[sub] || (kind === 'electric' ? SEED_INSPECT_FORKLIFT.reach_truck : SEED_INSPECT_FORKLIFT.engine);
+    const imgList = SEED_IMG_FORKLIFT[seedKey] || SEED_IMG_FORKLIFT[sub] || (kind === 'electric' ? SEED_IMG_FORKLIFT.reach_truck : SEED_IMG_FORKLIFT.engine);
 
     inspectList.forEach((it, idx) => {
       clRows.push([
@@ -1355,7 +1450,7 @@ function checkData() {
     if (typeOf_(m).key === 'other') issues.push('รถ ' + m.Forklift_ID + ' มีประเภท "' + dispType + '" ที่ระบบยังไม่รู้จัก (ใช้ชุดเครื่องยนต์เป็นค่าเริ่มต้น — เพิ่มประเภทใหม่ในตาราง FORKLIFT_TYPES)');
     if (!eid[m.Owner_Emp_ID]) issues.push('รถ ' + m.Forklift_ID + ' มี Owner ที่ไม่อยู่ใน Employees');
     if (!cl.some(c => c.Forklift_ID === m.Forklift_ID)) issues.push('รถ ' + m.Forklift_ID + ' ยังไม่มีรายการตรวจของตัวเอง (ระบบจะใช้ชุดมาตรฐานตามประเภท ' + dispType + ' ให้อัตโนมัติ)');
-    else if (!itemsMatchSubtype_(cl.filter(c => c.Forklift_ID === m.Forklift_ID), subtypeOf_(m))) issues.push('รถ ' + m.Forklift_ID + ' (' + dispType + ') มีรายการตรวจไม่ตรงประเภทย่อย (ระบบจะใช้ชุดมาตรฐานตามประเภทแทน)');
+    else if (!itemsMatchSubtype_(cl.filter(c => c.Forklift_ID === m.Forklift_ID), subtypeOf_(m), m.Forklift_ID)) issues.push('รถ ' + m.Forklift_ID + ' (' + dispType + ') มีรายการตรวจไม่ตรงประเภทย่อย (ระบบจะใช้ชุดมาตรฐานตามประเภทแทน)');
   });
   cl.forEach(c => {
     if (!flid[c.Forklift_ID]) issues.push('Checklist ' + c.Item_ID + ' อ้างอิงรถ ' + c.Forklift_ID + ' ที่ไม่มีในชีต Forklift');
@@ -1461,10 +1556,94 @@ function syncNotificationEmails() {
   return msg;
 }
 
+function syncWalkieChecklists() {
+  const clSh = sheet_(SH.CL);
+  if (!clSh) throw new Error('ไม่พบชีต ' + SH.CL);
+  const fls = rows_(SH.FL);
+  const all = clSh.getDataRange().getValues();
+  if (all.length === 0) throw new Error('ไม่มีหัวตารางในชีต ' + SH.CL);
+
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(all.length, 5); i++) {
+    const r = all[i].map(s_);
+    if (HEAD.Checklist.some(k => r.indexOf(k) !== -1)) { headerIdx = i; break; }
+  }
+  const hdr = all[headerIdx].map(s_);
+  const colIdx = k => hdr.indexOf(k);
+  const idCol = colIdx('Item_ID'), flCol = colIdx('Forklift_ID'), catCol = colIdx('Category'),
+    ptCol = colIdx('Inspection_Point'), stdCol = colIdx('Standard_Criteria'), imgCol = colIdx('Image_File');
+  if ([idCol, flCol, catCol, ptCol, stdCol].some(i => i === -1)) {
+    throw new Error('หัวตารางชีต Checklist ไม่ครบตามมาตรฐาน');
+  }
+
+  const width = Math.max(hdr.length, HEAD.Checklist.length);
+  const dataRows = all.slice(headerIdx + 1).filter(r => s_(r[idCol]) !== '' || s_(r[flCol]) !== '');
+
+  // จดจำ prefix เดิม (เช่น FL-02-CHK-) ของรถแต่ละคันไว้ เพื่อคง Item_ID เดิม
+  const prefixByFl = {};
+  dataRows.forEach(r => {
+    const fid = s_(r[flCol]).toUpperCase();
+    const pm = s_(r[idCol]).match(/^(.*-CHK-)\d+$/i);
+    if (fid && pm && !prefixByFl[fid]) prefixByFl[fid] = pm[1];
+  });
+
+  const targetIds = {};
+  fls.forEach(m => {
+    const fu = s_(m.Forklift_ID).toUpperCase();
+    if (WALKIE_LIFTO_IDS_[fu] || WALKIE_YELLOW_IDS_[fu]) targetIds[fu] = m.Forklift_ID;
+  });
+
+  // เก็บแถวของรถคันอื่นไว้ตามเดิม และสร้างแถวใหม่เฉพาะ 12 คันของ Walkie stacker (7 คันสีส้ม 10 ข้อ + 5 คันสีเหลือง 9 ข้อ)
+  const kept = dataRows.filter(r => !targetIds[s_(r[flCol]).toUpperCase()]);
+  const rebuilt = [];
+  let orangeCars = 0, yellowCars = 0;
+
+  fls.forEach(m => {
+    const fu = s_(m.Forklift_ID).toUpperCase();
+    if (!targetIds[fu]) return;
+    const variant = walkieVariant_(m.Forklift_ID);
+    const inspectList = SEED_INSPECT_FORKLIFT[variant];
+    const imgList = SEED_IMG_FORKLIFT[variant];
+    const prefix = prefixByFl[fu] || (m.Forklift_ID + '-CHK-');
+    if (variant === 'walkie_lifto') orangeCars++; else yellowCars++;
+
+    inspectList.forEach((it, idx) => {
+      const row = new Array(width).fill('');
+      row[idCol] = prefix + String(idx + 1).padStart(2, '0');
+      row[flCol] = m.Forklift_ID;
+      row[catCol] = it[0];
+      row[ptCol] = it[1];
+      row[stdCol] = it[2];
+      if (imgCol !== -1) row[imgCol] = imgList[idx] || '';
+      rebuilt.push(row);
+    });
+  });
+
+  const nextRows = kept.concat(rebuilt);
+  const startRow = headerIdx + 2;
+  if (all.length > headerIdx + 1) {
+    clSh.getRange(startRow, 1, all.length - headerIdx - 1, width).clearContent();
+  }
+  if (nextRows.length) {
+    const needed = startRow + nextRows.length - 1;
+    if (clSh.getMaxRows() < needed) clSh.insertRowsAfter(clSh.getMaxRows(), needed - clSh.getMaxRows());
+    clSh.getRange(startRow, 1, nextRows.length, width).setValues(nextRows.map(r => {
+      const padded = r.slice(0, width);
+      while (padded.length < width) padded.push('');
+      return padded;
+    }));
+  }
+
+  const msg = 'ซิงค์หัวข้อตรวจ Walkie stacker สำเร็จ (สีส้ม 10 ข้อ: ' + orangeCars + ' คัน, สีเหลือง 9 ข้อ: ' + yellowCars + ' คัน)';
+  Logger.log(msg);
+  return msg;
+}
+
 function syncChecklistAndEmails() {
+  const walkieMsg = syncWalkieChecklists();
   const imgMsg = populateChecklistImages();
   const mailMsg = syncNotificationEmails();
-  return imgMsg + ' | ' + mailMsg;
+  return walkieMsg + ' | ' + imgMsg + ' | ' + mailMsg;
 }
 
 function syncCleaningTasks() {
@@ -1486,7 +1665,7 @@ function syncCleaningTasks() {
   });
 
   if (cnSh.getLastRow() > 1) {
-    cnSh.deleteRows(2, cnSh.getLastRow() - 1);
+    cnSh.getRange(2, 1, cnSh.getLastRow() - 1, cnSh.getLastColumn()).clearContent();
   }
   if (rows.length) {
     if (cnSh.getMaxRows() < rows.length + 1) {

@@ -11,9 +11,18 @@ const WALKIE_LIFTO_IDS = new Set([
   'EQ-PD-FL-033'
 ]);
 
+const WALKIE_YELLOW_IDS = new Set([
+  'EQ-PD-FL-024',
+  'EQ-PD-FL-025',
+  'EQ-PD-FL-026',
+  'EQ-PD-FL-027',
+  'EQ-PD-FL-028'
+]);
+
 function isWalkieLifto(m) {
   if (!m) return false;
   const id = String(m.id || m.Forklift_ID || '').trim().toUpperCase();
+  if (WALKIE_YELLOW_IDS.has(id)) return false;
   if (WALKIE_LIFTO_IDS.has(id)) return true;
   const ki = typeInfo(m);
   if (ki.subtype === 'walkie_stacker' && Array.isArray(CUR.items)) {
@@ -59,7 +68,6 @@ const PART_IMAGES = {
     tiller:        'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forward–reverse-control-button.jpg',
     tillerBrake:   'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg',
     mast:          'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Forks.jpg',
-    chain:         'Electric-Walkie-stacker/Electric-Walkie-stacker-lifto/chain-condition.jpg',
     wheel:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Wheels+Tires.jpg',
     lights:        'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Signal lights+horn.jpg',
     brake:         'Electric-Walkie-stacker/Electric-Walkie-stacker-v.1/Brake-system.jpg'
@@ -163,12 +171,18 @@ function partImageCandidates(it, key) {
   };
 
   const rawImg = (it && it.img) ? String(it.img).trim() : '';
-  const isStaleWalkieImg = modelType === 'walkie_stacker_lifto' &&
-    /Electric-Walkie-stacker-v\.[12]\//i.test(rawImg);
+  const isStaleWalkieImg =
+    (modelType === 'walkie_stacker_lifto' && /Electric-Walkie-stacker-v\.[12]\//i.test(rawImg)) ||
+    (modelType === 'walkie_stacker' && /Electric-Walkie-stacker-(?:lifto|v\.2)\//i.test(rawImg));
 
-  if (rawImg && !isStaleWalkieImg) addSheetImg(rawImg);
-  if (typeMap && typeMap[key]) add(typeMap[key]);
-  if (rawImg && isStaleWalkieImg) addSheetImg(rawImg);
+  // Walkie stacker: ใช้รูปตามรุ่นของรหัสรถก่อนเสมอ ชื่อรูปในชีตเป็นตัวสำรอง (ไม่ใช้รูปข้ามรุ่น)
+  if (modelType.startsWith('walkie_')) {
+    if (typeMap[key]) add(typeMap[key]);
+    if (!isStaleWalkieImg) addSheetImg(rawImg);
+  } else {
+    addSheetImg(rawImg);
+    if (typeMap[key]) add(typeMap[key]);
+  }
 
   return out;
 }

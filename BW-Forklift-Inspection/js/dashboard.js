@@ -38,7 +38,7 @@ function renderDashGrid() {
     if (dashFilter === 'checked' && !m.checkedToday) return false;
     if (dashFilter === 'ng' && m.status !== 'NG') return false;
     if (dashQuery) {
-      const hay = [m.id, m.name, m.loc, m.owner, m.vehicleType, m.by].join(' ').toLowerCase();
+      const hay = [m.id, m.name, m.loc, m.owner, m.vehicleType, m.by, m.dept, _tr(m.dept)].join(' ').toLowerCase();
       if (!hay.includes(dashQuery)) return false;
     }
     return true;

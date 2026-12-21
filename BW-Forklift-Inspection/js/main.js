@@ -76,6 +76,7 @@ window.addEventListener('DOMContentLoaded', () => {
   drawDots();
   bindEvents();
   window.addEventListener('online', syncOfflineQueue);
+  setInterval(syncOfflineQueue, 60000); // ลองส่งคิวค้างซ้ำ แม้สถานะเน็ตไม่เปลี่ยน
   if (TOKEN) { enter(); syncOfflineQueue(); } else show('login');
 });
 function syncStaticLabels() {

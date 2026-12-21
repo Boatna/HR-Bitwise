@@ -55,7 +55,7 @@ function pCoolant(solo) {
     BX(g, 0.36, 0.1, 0.015, dark(), Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.18, 0, 0, a);
   }
 
-  const resX = solo ? 0.68 : 0.54, resY = solo ? 0.1 : 0.85;
+  const resX = solo ? 0.68 : 0.54, resY = solo ? 0.1 : 0.18;
   RB(g, 0.32, 0.58, 0.24, GL(0xf1f5f9, 0.45), resX, resY, 0.05, 0.05);
   RB(g, 0.28, 0.36, 0.2, M(0x22c55e, { transparent: true, opacity: 0.88, emissive: 0x15803d, emissiveIntensity: 0.5, roughness: 0.2 }), resX, resY - 0.08, 0.05, 0.03);
   CY(g, 0.08, 0.06, warningYellow(), resX, resY + 0.32, 0.05);

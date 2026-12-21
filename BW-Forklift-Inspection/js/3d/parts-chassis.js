@@ -2,9 +2,10 @@
 function pMast(solo, ctx) {
   const g = new THREE.Group();
   const sub = ctx && ctx.subtype;
-  const P = sub === 'walkie_stacker' ? { S: 0.36, H: 1.6, F: 1.15, tilt: false, lbr: 0.85 }
+  const P = sub === 'walkie_stacker' ? { S: 0.36, H: 2.1, F: 1.15, tilt: false, lbr: 0.85 }
     : sub === 'reach_truck' ? { S: 0.6, H: 3.8, F: 1.15, tilt: false, lbr: 1.15 }
     : { S: 0.72, H: 3.4, F: 1.55, tilt: true, lbr: 1.35 };
+  if (sub === 'walkie_stacker' && !isWalkieLifto(CUR.forklift)) P.F = 1.9;
   const S = P.S, H = P.H;
   const dkm = sub === 'walkie_stacker' || sub === 'reach_truck';
   const st = () => M(dkm ? 0x1c2025 : 0x1f262e, { metalness: dkm ? 0.25 : 0.4, roughness: dkm ? 0.55 : 0.5, envMapIntensity: dkm ? 0.35 : 1 });
@@ -56,8 +57,13 @@ function pMast(solo, ctx) {
     f.add(b);
     BX(f, 0.14, 0.04, 0.14, warningYellow(), 0, 0.9, 0);
     BX(f, 0.182, 0.03, 0.35, warningYellow(), 0, 0.015, P.F - 0.17);
+    if (sub === 'walkie_stacker' && !isWalkieLifto(CUR.forklift)) { const back = f.children[0]; back.scale.y = 0.4; back.position.y = 0.18; f.children[2].position.y = 0.37; }
     g.add(f);
   });
+  // คันเหลืองงายาวไม่มีเสายก: เหลือเฉพาะงา 2 ข้าง (2 ชิ้นสุดท้ายที่เพิ่ม)
+  if (sub === 'walkie_stacker' && !isWalkieLifto(CUR.forklift)) {
+    g.children.slice(0, -2).forEach(ch => g.remove(ch));
+  }
   return g;
 }
 
@@ -72,7 +78,7 @@ function wheelSet(g, elec, sub) {
   }
   if (sub === 'walkie_stacker') {
     [-1, 1].forEach(s => {
-      wheelAt(g, 0.08, 0.1, true, s, s * 0.23, 0.08, 1.5);
+      wheelAt(g, 0.08, 0.1, true, s, s * 0.23, 0.08, isWalkieLifto(CUR.forklift) ? 1.4 : 2.1);
       wheelAt(g, 0.1, 0.1, true, s, s * 0.36, 0.1, -0.85);
     });
     wheelAt(g, 0.3, 0.26, false, 1, 0, 0.3, -0.45);
@@ -194,8 +200,9 @@ function pLights(solo, ctx) {
     return g;
   }
   if (sub === 'walkie_stacker') {
-    [-1, 1].forEach(s => { headlight(g, s * 0.3, 3.0, 0.62, 0.5); taillight(g, s * 0.28, 0.8, -0.97, 0.9, PI); });
-    beacon(g, -0.5, 2.45, 0.4, 0.6);
+    const tall = isWalkieLifto(CUR.forklift);
+    [-1, 1].forEach(s => { headlight(g, s * 0.3, tall ? 1.66 : 1.3, tall ? 0.56 : 0.24, 0.5); taillight(g, s * 0.28, 0.8, -0.97, 0.9, PI); });
+    beacon(g, -0.38, 1.52, -0.62, 0.6);
     horn(g, 0.3, 1.45, -0.1, 0.6);
     return g;
   }

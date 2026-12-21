@@ -16,8 +16,8 @@ const PART_DEFS = {
     rot: (e, sub) => sub === WK ? [0, PI, 0] : [0, PI / 2, 0],
     scale: (e, sub) => sub === WK ? 0.55 : 0.6 },
   hydTank:     { build: pHydTank,
-    pos: (e, sub) => sub === WK ? [0.3, 1.0, -0.28] : sub === RT ? [0.4, 1.1, -0.1] : [1.2, 1.12, -0.15],
-    scale: (e, sub) => sub === WK ? 0.55 : sub === RT ? 0.6 : 1 },
+    pos: (e, sub) => sub === WK ? [0.3, 1.0, -0.28] : sub === RT ? [0.4, 1.1, -0.1] : [0.58, 1.14, -0.62],
+    scale: (e, sub) => sub === WK ? 0.55 : sub === RT ? 0.6 : 0.72 },
   mast:        { build: pMast,        pos: (e, sub) => [0, 0, sub === WK ? 0.52 : sub === RT ? 1.0 : 1.65] },
   wheel:       { build: pWheel,       pos: () => [0, 0, 0] },
   hoses:       { build: pHoses,       pos: (e, sub) => [0, 0, sub === WK ? 0.42 : sub === RT ? 1.0 : 1.65],
@@ -27,7 +27,8 @@ const PART_DEFS = {
   mirror:      { build: pMirror,      pos: (e, sub) => sub === RT ? [0, 3.0, 0.42] : [0, 2.6, 0.55] },
   steering:    { build: pSteering,    pos: (e, sub) => sub === RT ? [-0.45, 1.72, -0.6] : [0, 1.55, 0.5] },
   seatbelt:    { build: pSeatbelt,    pos: (e, sub) => sub === RT ? [0, 1.7, -1.3] : [0, 2.02, -0.4] },
-  chain:       { build: pChain,       pos: (e, sub) => sub === WK ? [0, 0.8, 0.64] : sub === RT ? [0, 1.45, 1.22] : [0, 1.1, 1.9] },
+  chain:       { build: pChain,       pos: (e, sub) => sub === WK ? [0, 0.35, 0.64] : sub === RT ? [0, 1.45, 1.22] : [0, 1.1, 1.9],
+    scale: (e, sub) => sub === WK ? [1, 0.72, 1] : 1 },
   gasTank:     { build: pGasTank,     pos: () => [0, 2.0, -1.75] },
   gasSecuring: { build: pGasSecuring, pos: () => [-0.45, 2.0, -1.75] },
   gasPipeline: { build: pGasPipeline, pos: () => [0.45, 1.73, -1.35] },
@@ -58,7 +59,7 @@ function placePart(parent, key, elec, sub) {
 function internalKeys(elec, sub) {
   if (sub === WK) return new Set(['batteryElec', 'terminals', 'hydTank']);
   if (sub === RT) return new Set(['batteryElec', 'terminals', 'hydTank']);
-  return new Set(elec ? ['batteryElec', 'terminals'] : ['engine', 'coolant']);
+  return new Set(elec ? ['batteryElec', 'terminals', 'hydTank'] : ['engine', 'coolant', 'hydTank']);
 }
 
 function partKeyFor(it, elec) {
