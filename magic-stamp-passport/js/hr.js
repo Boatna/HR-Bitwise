@@ -52,11 +52,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     field.appendChild(s);
   }
 
+  ['grantsBody', 'rewardsManageBody', 'searchResultsBody'].forEach(id => enhanceTable(id));
+  enhanceTable('redemptionsBody', { options: ['รอดำเนินการ', 'อนุมัติแล้ว', 'ถูกปฏิเสธ'] });
+  const menuBtn = document.getElementById('menuBtn');
+  const side = document.querySelector('.admin-side');
+  const setMenu = open => { side.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', open); };
+  menuBtn.addEventListener('click', () => setMenu(!side.classList.contains('open')));
+  document.getElementById('hrTabs').addEventListener('click', () => setMenu(false));
+
   showLoading('กำลังโหลดข้อมูลผู้ดูแล...');
   try {
     await Promise.all([loadHrDashboard(), loadRewardsManage(), loadRedemptions(), loadEmployeeList()]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   } finally {
     hideLoading();
   }
@@ -106,7 +114,7 @@ async function switchTab(tab) {
     if (tab === 'redemptions') await loadRedemptions();
     if (tab === 'rewards') await loadRewardsManage();
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   }
 }
 
@@ -119,7 +127,7 @@ async function submitGrantStamp(e) {
     remark: document.getElementById('grantRemark').value.trim()
   };
   if (!payload.employeeIds.length) return showAlert('grantAlertBox', 'กรุณาระบุรหัสพนักงาน');
-  if (!confirm(`ให้ ${payload.stampAmount} แสตมป์ แก่พนักงาน ${payload.employeeIds.length} คน ใช่หรือไม่?`)) return;
+  if (!(await ask(`ให้ ${payload.stampAmount} แสตมป์ แก่พนักงาน ${payload.employeeIds.length} คน ใช่หรือไม่?`))) return;
 
   const btn = document.querySelector('#grantStampForm button[type="submit"]');
   btn.disabled = true;
@@ -157,14 +165,14 @@ async function loadGrants() {
 
 async function cancelGrant(i) {
   const g = grantCache[i];
-  const reason = (prompt(`เหตุผลที่ยกเลิก ${g.StampAmount} แสตมป์ ของ ${g.EmployeeName}`) || '').trim();
+  const reason = ((await ask(`เหตุผลที่ยกเลิก ${g.StampAmount} แสตมป์ ของ ${g.EmployeeName}`, true)) || '').trim();
   if (!reason) return;
   showLoading('กำลังยกเลิกแสตมป์...');
   try {
     await API.cancelGrant(g.Row, g.Key, reason);
     await Promise.all([loadGrants(), loadHrDashboard()]);
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   } finally {
     hideLoading();
   }
@@ -288,9 +296,9 @@ async function saveReward() {
     endDate: document.getElementById('rewardEndField').value
   };
 
-  if (!payload.rewardName) { alert('กรุณาระบุชื่อรางวัล'); return; }
-  if (!Number.isInteger(payload.requiredStamps) || payload.requiredStamps < 1) { alert('แสตมป์ที่ใช้แลกต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'); return; }
-  if (!Number.isInteger(payload.remainingQuantity) || payload.remainingQuantity < 0) { alert('จำนวนคงเหลือต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'); return; }
+  if (!payload.rewardName) { toast('กรุณาระบุชื่อรางวัล'); return; }
+  if (!Number.isInteger(payload.requiredStamps) || payload.requiredStamps < 1) { toast('แสตมป์ที่ใช้แลกต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'); return; }
+  if (!Number.isInteger(payload.remainingQuantity) || payload.remainingQuantity < 0) { toast('จำนวนคงเหลือต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'); return; }
 
   const saveBtn = document.getElementById('saveRewardBtn');
   if (saveBtn) saveBtn.disabled = true;
@@ -300,7 +308,7 @@ async function saveReward() {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('rewardModal')).hide();
     await loadRewardsManage();
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   } finally {
     hideLoading();
     if (saveBtn) saveBtn.disabled = false;
@@ -308,13 +316,13 @@ async function saveReward() {
 }
 
 async function toggleRewardStatus(rewardId) {
-  if (!confirm('ต้องการเปลี่ยนสถานะรางวัลนี้ใช่หรือไม่?')) return;
+  if (!(await ask('ต้องการเปลี่ยนสถานะรางวัลนี้ใช่หรือไม่?'))) return;
   showLoading('กำลังอัปเดต...');
   try {
     await API.disableReward(rewardId);
     await loadRewardsManage();
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   } finally {
     hideLoading();
   }
@@ -352,14 +360,14 @@ async function decideRedemption(redemptionId, status) {
   const msg = status === 'Rejected'
     ? 'ต้องการปฏิเสธคำขอนี้ใช่หรือไม่? ระบบจะคืนแสตมป์ให้พนักงานและคืนสต็อกรางวัลอัตโนมัติ'
     : 'ต้องการอนุมัติคำขอนี้ใช่หรือไม่? พนักงานจะเห็นรหัสของแลกทันที';
-  if (!confirm(msg)) return;
+  if (!(await ask(msg))) return;
 
   showLoading('กำลังบันทึกผลการพิจารณา...');
   try {
     await API.approveRedemption(redemptionId, status);
     await Promise.all([loadRedemptions(), loadHrDashboard()]); // อัปเดตตัวเลข "รออนุมัติ" ด้วย
   } catch (err) {
-    alert(err.message);
+    toast(err.message);
   } finally {
     hideLoading();
   }

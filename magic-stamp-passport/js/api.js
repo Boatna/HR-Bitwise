@@ -1,5 +1,5 @@
 const API = (() => {
-  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzqJkubwkfp8iUfevAMyKpxI2k_V_ncf5Y4HEfsqAmmWdu3lSKuaAVoFRpf9PXN8kf9Sw/exec';
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwvDu38O4AMhl7rYqUigMf74dfKM-WUy-yBEpTBnAXXDa9u1Oph7LUwsSsMIYDk4eHY1w/exec';
   const SESSION_KEY = 'msp_session';
 
   function getToken() {

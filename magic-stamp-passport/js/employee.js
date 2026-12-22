@@ -83,21 +83,7 @@ function hideLoading() {
 }
 
 function showAlert(containerId, message, type = 'info') {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-
-  const alertDiv = document.createElement('div');
-  alertDiv.className = `alert alert-${type} alert-dismissible fade show mt-3`;
-  alertDiv.innerHTML = `
-    ${escapeHtml(message)}
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-  `;
-  container.prepend(alertDiv);
-  alertDiv.scrollIntoView({ block: 'center' });
-
-  setTimeout(() => {
-    alertDiv.remove();
-  }, 5000);
+  toast(message, type);
 }
 
 function prefersReducedMotion() {
@@ -159,6 +145,11 @@ async function loadStampHistory() {
 
   stampHistoryCache = collected.reverse();
 
+  document.getElementById('stampHistoryList').innerHTML = (data || [])
+    .filter(d => Number(d.StampAmount) > 0 && String(d.GrantedBy).indexOf('System') !== 0)
+    .map(d => `<li><span><strong>${escapeHtml(d.ActivityName || 'กิจกรรม')}</strong><small>${escapeHtml(d.DateTime)}</small></span><b>+${Number(d.StampAmount)}</b></li>`)
+    .join('') || '<li>ยังไม่มีแสตมป์ เข้าร่วมกิจกรรมเพื่อรับดวงแรก</li>';
+
   spreadIndex = 0;
   renderStampbook();
 }
@@ -189,7 +180,7 @@ function renderRewards() {
     const canRedeem = employeeStamps >= cost && qty > 0;
 
     return `
-    <div class="col-sm-6 col-lg-4">
+    <div class="col-md-6 col-lg-4 col-xxl-3">
       <div class="reward-card">
         <div class="reward-image">
           <img src="${escapeHtml(img)}" alt="${escapeHtml(name)}"
@@ -198,7 +189,7 @@ function renderRewards() {
         <div class="reward-body">
           <h5 class="font-heading" style="color:var(--primary-blue)">${escapeHtml(name)}</h5>
           <p class="small text-muted-light flex-grow-1">${escapeHtml(desc)}</p>
-          <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="d-flex flex-wrap gap-1 justify-content-between align-items-center mb-2">
             <span class="reward-req"><i class="fa-solid fa-stamp"></i> ${cost} แสตมป์</span>
             <span class="small text-muted-light">เหลือ ${qty} ชิ้น${r.EndDate ? ' (ถึง ' + escapeHtml(r.EndDate.split('-').reverse().join('/')) + ')' : ''}</span>
           </div>
@@ -600,7 +591,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  showLoading('กำลังเปิดสมุดแสตมป์...');
+  enhanceTable('redemptionHistoryList', { tools: false });
+  document.body.classList.add('is-loading');
 
   try {
     await loadProfile();
@@ -614,7 +606,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('Error loading data:', err);
     showAlert('pageContent', err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'danger');
   } finally {
-    hideLoading();
+    document.body.classList.remove('is-loading');
   }
 
   // Event listeners

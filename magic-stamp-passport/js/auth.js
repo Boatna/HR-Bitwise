@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (submitBtn) submitBtn.disabled = true;
     showLoading('กำลังตรวจสอบรหัสพนักงาน...');
     try {
-      const employee = await API.loginEmployee(employeeId, document.getElementById('employeePinInput').value.trim());
+      const employee = await API.loginEmployee(employeeId);
       Session.save({ role: 'employee', employeeId: employee.EmployeeID, name: employee.FullName, token: employee.Token || '' });
       window.location.href = 'employee.html';
     } catch (err) {

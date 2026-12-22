@@ -162,24 +162,8 @@ function authenticateManager(params) {
 
 function employeeLogin(params) {
   const id = normalizeId(params.employeeId);
-  const pin = String(params.pin || '').trim();
   const profile = getEmployee({ employeeId: id });
-  const row = sheetToObjects(SHEET_EMPLOYEE).find(e => normalizeId(e['รหัสพนักงาน']) === id);
-  const raw = row['PIN'];
-  const saved = String(raw === undefined ? '' : raw).trim();
-  if (!saved) return profile; // ยังไม่ตั้ง PIN: ดูได้อย่างเดียว
-
   const cache = CacheService.getScriptCache();
-  const failKey = 'emppin_' + id;
-  const fails = Number(cache.get(failKey) || 0);
-  if (fails >= MAX_PIN_FAILS) throw new Error('ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาที');
-  if (!pin) throw new Error('กรุณาใส่ PIN');
-  const ok = typeof raw === 'number' ? /^\d+$/.test(pin) && Number(pin) === raw : pin === saved;
-  if (!ok) {
-    cache.put(failKey, String(fails + 1), PIN_LOCK_SEC);
-    throw new Error('PIN ไม่ถูกต้อง');
-  }
-  cache.remove(failKey);
   profile.Token = Utilities.getUuid();
   cache.put('emp_' + profile.Token, id, TOKEN_TTL_SEC);
   return profile;
@@ -612,7 +596,7 @@ function redeemReward(params) {
   if (!employeeId) throw new Error('กรุณาระบุรหัสพนักงาน');
   if (!rewardId) throw new Error('กรุณาระบุรางวัลที่ต้องการแลก');
 
-  if (!isOwner(params, employeeId)) throw new Error('ต้องเข้าสู่ระบบด้วย PIN ก่อนแลกรางวัล (ติดต่อ HR หากยังไม่มี PIN)');
+  if (!isOwner(params, employeeId)) throw new Error('เซสชันหมดอายุ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่');
 
   return withLock(() => {
     const emp = getEmployee({ employeeId });

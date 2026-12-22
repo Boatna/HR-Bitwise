@@ -1,1112 +1,214 @@
 @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap');
-
-:root {
-  --primary-blue: #1A8CD8;
-  --primary-light: #E8F4FD;
-  --primary-dark: #0A5C8C;
-  --sky-1: #F0F8FF;
-  --sky-2: #D6EAFA;
-  --sky-3: #B5D8F0;
-  --white: #FFFFFF;
-  --gray-50: #F8FAFC;
-  --gray-100: #F1F5F9;
-  --gray-200: #E2E8F0;
-  --gray-300: #CBD5E1;
-  --gray-400: #94A3B8;
-  --gray-500: #64748B;
-  --gray-600: #475569;
-  --gray-700: #334155;
-  --gray-800: #1E293B;
-  --success: #22C55E;
-  --warning: #F59E0B;
-  --danger: #EF4444;
-  --gold: #FBBF24;
-
-  --font-display: 'Prompt', sans-serif;
-  --font-heading: 'Prompt', sans-serif;
-  --font-body: 'Prompt', sans-serif;
-
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
-  --radius-xs: 6px;
-
-  --shadow-soft: 0 4px 20px rgba(26, 140, 216, 0.12);
-  --shadow-medium: 0 8px 32px rgba(26, 140, 216, 0.16);
-  --shadow-deep: 0 16px 48px rgba(26, 140, 216, 0.20);
-}
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-body {
-  font-family: var(--font-body);
-  font-weight: 400;
-  color: var(--gray-700);
-  background: linear-gradient(180deg, var(--sky-1) 0%, var(--white) 100%);
-  min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-}
-
-/* ===== SPARKLE EFFECT ===== */
-.sparkle-field {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-.sparkle {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  background: var(--primary-blue);
-  border-radius: 50%;
-  opacity: 0;
-  box-shadow: 0 0 12px 3px rgba(26, 140, 216, 0.30);
-  animation: twinkle 4s ease-in-out infinite;
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 0; transform: scale(0.3); }
-  50% { opacity: 0.5; transform: scale(1.1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sparkle { animation: none; opacity: 0.15; }
-}
-
-/* ===== TYPOGRAPHY ===== */
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-800);
-}
-.brand-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--primary-blue);
-  font-size: clamp(1.5rem, 4vw, 2.4rem);
-}
-.text-muted-light { color: var(--gray-400); }
-.eyebrow {
-  font-family: var(--font-heading);
-  font-weight: 600;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--primary-blue);
-  font-size: 0.72rem;
-}
-
-/* ===== LAYOUT ===== */
-.app-shell {
-  position: relative;
-  z-index: 1;
-  min-height: 100vh;
-  padding-bottom: 60px;
-}
-
-/* ===== NAVBAR ===== */
-.navbar-magic {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  border-bottom: 2px solid var(--sky-2);
-  box-shadow: 0 2px 20px rgba(26, 140, 216, 0.08);
-}
-.navbar-logo {
-  height: 34px;
-  width: auto;
-  display: block;
-}
-.navbar-magic .navbar-brand {
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--primary-blue) !important;
-  font-size: 1.1rem;
-}
-.btn-magic-outline {
-  background: transparent;
-  border: 2px solid var(--primary-blue);
-  color: var(--primary-blue);
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 6px 18px;
-  transition: all 0.2s ease;
-}
-.btn-magic-outline:hover {
-  background: var(--primary-blue);
-  color: var(--white);
-}
-
-/* ===== PASSPORT BOOK ===== */
-.passport-book {
-  background: var(--white);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-deep);
-  border: 2px solid var(--sky-2);
-  overflow: hidden;
-  animation: bookOpen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes bookOpen {
-  0% { transform: rotateY(-30deg) scale(0.96); opacity: 0; }
-  100% { transform: rotateY(0deg) scale(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .passport-book { animation: none; }
-}
-
-.passport-header {
-  background: linear-gradient(135deg, var(--primary-blue), var(--primary-dark));
-  color: var(--white);
-  padding: 24px 28px;
-  position: relative;
-}
-.passport-header .seal {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--white);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-  padding: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.seal-logo {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.passport-header h2 {
-  color: var(--white);
-  font-size: clamp(1.2rem, 2.5vw, 1.6rem);
-}
-.level-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--primary-blue);
-  background: var(--white);
-  border-radius: 999px;
-  padding: 4px 16px;
-  font-size: 0.85rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.10);
-}
-.level-badge i { color: var(--gold); }
-
-/* Journey Progress */
-.journey-track {
-  position: relative;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--gray-200);
-  overflow: hidden;
-}
-.journey-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary-light), var(--primary-blue));
-  transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* ===== STAT TILES ===== */
-.stat-tile {
-  background: var(--white);
-  border-radius: var(--radius-md);
-  border: 2px solid var(--sky-2);
-  padding: 16px 12px;
-  text-align: center;
-  box-shadow: var(--shadow-soft);
-  transition: all 0.2s ease;
-}
-.stat-tile:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-medium);
-}
-.stat-tile .stat-value {
-  font-family: var(--font-heading);
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--primary-blue);
-}
-.stat-tile .stat-label {
-  font-size: 0.75rem;
-  color: var(--gray-400);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 600;
-}
-
-/* ===== STAMPBOOK ===== */
-.stampbook-title {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-700);
-  font-size: 1.2rem;
-  margin-bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.stampbook-title i { color: var(--primary-blue); }
-
-.stampbook-spread {
-  display: flex;
-  background: var(--white);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-deep);
-  border: 2px solid var(--sky-2);
-  min-height: 380px;
-  position: relative;
-  overflow: hidden;
-  perspective: 2000px;
-  transform-style: preserve-3d;
-}
-
-/* Mobile fallback crossfade (used instead of the 3D flip when the spread
-   is stacked into a single column — see the <576px media query below). */
-.stampbook-spread.is-page-fading .stampbook-page {
-  transition: opacity 0.18s ease;
-  opacity: 0;
-}
-
-/* Single-page mobile mode (toggled by JS via isMobileSingle(), <576px):
-   show only ONE page at a time instead of a left+right spread stacked
-   vertically. This cuts the visible content roughly in half (9 stamp
-   slots instead of 18) so the แผ่นก่อน/แผ่นถัดไป nav buttons stay close
-   to the content and reachable, instead of being pushed far below the
-   fold. */
-.stampbook-spread.is-mobile-single {
-  flex-direction: column;
-}
-.stampbook-spread.is-mobile-single .stampbook-page-left,
-.stampbook-spread.is-mobile-single .stampbook-spine {
-  display: none;
-}
-.stampbook-spread.is-mobile-single .stampbook-page-right {
-  width: 100%;
-  flex: none;
-}
-
-/* Left & Right Pages */
-.stampbook-page {
-  flex: 1;
-  min-width: 0;
-  padding: 20px 18px;
-  position: relative;
-  background: var(--white);
-}
-.stampbook-page::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: 
+:root{--white: #FFFFFF;--gray-50: #F8FAFC;--gray-100: #F1F5F9;--gray-200: #E2E8F0;--gray-300: #CBD5E1;--gray-500: #64748B;--gray-600: #475569;--font-display: 'Prompt', sans-serif;--font-heading: 'Prompt', sans-serif;--font-body: 'Prompt', sans-serif;--radius-xs: 6px}
+*{box-sizing: border-box;margin: 0;padding: 0}
+body{font-family: var(--font-body);font-weight: 400;color: var(--gray-700);min-height: 100vh;position: relative;overflow-x: hidden}
+.sparkle-field{position: fixed;inset: 0;pointer-events: none;z-index: 0;overflow: hidden}
+h1,h2,h3,h4,h5,h6{font-family: var(--font-heading);font-weight: 700;color: var(--gray-800)}
+.eyebrow{font-family: var(--font-heading);font-weight: 600;letter-spacing: 2px;text-transform: uppercase;color: var(--primary-blue);font-size: 0.72rem}
+.app-shell{position: relative;z-index: 1;min-height: 100vh;padding-bottom: 60px}
+.navbar-magic{backdrop-filter: blur(12px);border-bottom: 2px solid var(--sky-2)}
+.navbar-logo{height: 34px;width: auto;display: block}
+.navbar-magic .navbar-brand{font-family: var(--font-display);font-weight: 700;font-size: 1.1rem}
+.btn-magic-outline{background: transparent;border: 2px solid var(--primary-blue);color: var(--primary-blue);font-weight: 600;padding: 6px 18px;transition: all 0.2s ease}
+.btn-magic-outline:hover{background: var(--primary-blue);color: var(--white)}
+.passport-book{background: var(--white);border-radius: var(--radius-lg);box-shadow: var(--shadow-deep);overflow: hidden}
+.passport-header{padding: 24px 28px;position: relative}
+.passport-header .seal{width: 72px;height: 72px;background: var(--white);display: flex;align-items: center;justify-content: center;box-shadow: 0 4px 16px rgba(0,0,0,0.15);padding: 8px;overflow: hidden;flex-shrink: 0}
+.seal-logo{width: 100%;height: 100%;object-fit: contain}
+.passport-header h2{font-size: clamp(1.2rem, 2.5vw, 1.6rem)}
+.level-badge{display: inline-flex;align-items: center;gap: 8px;font-family: var(--font-heading);font-weight: 700;padding: 4px 16px;font-size: 0.85rem;box-shadow: 0 2px 8px rgba(0,0,0,0.10)}
+.journey-track{position: relative;background: var(--gray-200);overflow: hidden}
+.journey-fill{height: 100%;transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1)}
+.stat-tile{background: var(--white);padding: 16px 12px;box-shadow: var(--shadow-soft);transition: all 0.2s ease}
+.stat-tile:hover{box-shadow: var(--shadow-medium)}
+.stat-tile .stat-value{font-family: var(--font-heading);font-size: 1.8rem;font-weight: 800}
+.stat-tile .stat-label{color: var(--gray-400);font-weight: 600}
+.stampbook-title{font-family: var(--font-heading);font-weight: 700;margin-bottom: 14px;display: flex;align-items: center;gap: 10px}
+.stampbook-title i{color: var(--primary-blue)}
+.stampbook-spread{display: flex;background: var(--white);position: relative;overflow: hidden}
+.stampbook-spread.is-mobile-single{flex-direction: column}
+.stampbook-spread.is-mobile-single .stampbook-page-left,.stampbook-spread.is-mobile-single .stampbook-spine{display: none}
+.stampbook-spread.is-mobile-single .stampbook-page-right{width: 100%;flex: none}
+.stampbook-page{flex: 1;min-width: 0;padding: 20px 18px;position: relative;background: var(--white)}
+.stampbook-page::after{content: "";position: absolute;inset: 0;background-image: 
     radial-gradient(circle at 20% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%),
-    radial-gradient(circle at 80% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%);
-  pointer-events: none;
-}
-
-/* Spine */
-.stampbook-spine {
-  width: 14px;
-  flex: none;
-  background: linear-gradient(90deg, 
-    rgba(26, 140, 216, 0.08), 
-    rgba(26, 140, 216, 0.20) 50%, 
-    rgba(26, 140, 216, 0.08)
-  );
-  box-shadow: inset 0 0 20px rgba(26, 140, 216, 0.12);
-  position: relative;
-}
-.stampbook-spine::after {
-  content: "";
-  position: absolute;
-  inset: 10px 0;
-  border-left: 2px dashed rgba(26, 140, 216, 0.15);
-  border-right: 2px dashed rgba(26, 140, 216, 0.15);
-}
-
-/* Page Header */
-.stampbook-page-header {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-400);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  border-bottom: 2px solid var(--sky-1);
-  padding-bottom: 8px;
-  margin-bottom: 16px;
-}
-
-/* Grid: 3 columns x 3 rows = 9 slots */
-.stampbook-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  align-content: start;
-}
-
-/* ===== POSTAGE STAMP ===== */
-.postage-stamp {
-  position: relative;
-  aspect-ratio: 1 / 1.2;
-  padding: 8px 6px;
-  background: linear-gradient(160deg, var(--primary-blue), var(--primary-dark));
-  border-radius: 4px;
-  box-shadow: 0 3px 12px rgba(26, 140, 216, 0.25);
-  transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  cursor: default;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--white);
-  overflow: hidden;
-}
-.postage-stamp:hover {
-  transform: translateY(-4px) scale(1.04) rotate(-1.5deg);
-  box-shadow: 0 8px 24px rgba(26, 140, 216, 0.35);
-}
-
-/* Perforated edges (stamp look) */
-.postage-stamp::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  --perf-r: 4px;
-  --perf-gap: 12px;
-  -webkit-mask:
+    radial-gradient(circle at 80% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%);pointer-events: none}
+.stampbook-spine{width: 14px;flex: none;position: relative}
+.stampbook-spine::after{content: "";position: absolute;inset: 10px 0;border-right: 2px dashed rgba(26, 140, 216, 0.15)}
+.stampbook-page-header{font-family: var(--font-heading);font-weight: 700;padding-bottom: 8px;margin-bottom: 16px}
+.stampbook-grid{display: grid;align-content: start}
+.postage-stamp{position: relative;transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);cursor: default;display: flex;flex-direction: column;align-items: center;justify-content: center;text-align: center;overflow: hidden}
+.postage-stamp::before{content: "";position: absolute;inset: 0;--perf-r: 4px;--perf-gap: 12px;-webkit-mask:
     radial-gradient(circle var(--perf-r) at var(--perf-gap) 0, transparent 99%, #000 100%) top / var(--perf-gap) 100% repeat-x,
     radial-gradient(circle var(--perf-r) at var(--perf-gap) 100%, transparent 99%, #000 100%) bottom / var(--perf-gap) 100% repeat-x,
     radial-gradient(circle var(--perf-r) at 0 var(--perf-gap), transparent 99%, #000 100%) left / 100% var(--perf-gap) repeat-y,
-    radial-gradient(circle var(--perf-r) at 100% var(--perf-gap), transparent 99%, #000 100%) right / 100% var(--perf-gap) repeat-y;
-  -webkit-mask-composite: source-in, xor, xor, xor;
-  mask:
+    radial-gradient(circle var(--perf-r) at 100% var(--perf-gap), transparent 99%, #000 100%) right / 100% var(--perf-gap) repeat-y;-webkit-mask-composite: source-in, xor, xor, xor;mask:
     radial-gradient(circle var(--perf-r) at var(--perf-gap) 0, transparent 99%, #000 100%) top / var(--perf-gap) 100% repeat-x,
     radial-gradient(circle var(--perf-r) at var(--perf-gap) 100%, transparent 99%, #000 100%) bottom / var(--perf-gap) 100% repeat-x,
     radial-gradient(circle var(--perf-r) at 0 var(--perf-gap), transparent 99%, #000 100%) left / 100% var(--perf-gap) repeat-y,
-    radial-gradient(circle var(--perf-r) at 100% var(--perf-gap), transparent 99%, #000 100%) right / 100% var(--perf-gap) repeat-y;
-  mask-composite: intersect, exclude, exclude, exclude;
-  pointer-events: none;
-  background: rgba(255,255,255,0.06);
-}
-.postage-stamp::after {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  border-radius: 2px;
-  pointer-events: none;
-}
-
-/* Stamp inner content */
-.postage-stamp-inner {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-.postage-stamp-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--white);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 2px solid rgba(255,255,255,0.30);
-}
-.postage-stamp-icon img {
-  width: 90%;
-  height: 90%;
-  object-fit: contain;
-}
-.postage-stamp-icon i {
-  font-size: 1rem;
-  color: rgba(255,255,255,0.80);
-}
-.postage-stamp-caption {
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 0.6rem;
-  line-height: 1.2;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-width: 100%;
-  padding: 0 2px;
-}
-.postage-stamp-date {
-  font-size: 0.5rem;
-  opacity: 0.75;
-  letter-spacing: 0.3px;
-}
-.postage-stamp-value {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 0.5rem;
-  color: rgba(255,255,255,0.60);
-  background: rgba(0,0,0,0.20);
-  border-radius: 3px;
-  padding: 1px 5px;
-}
-
-/* Stamp variations */
-.postage-stamp.tone-b {
-  background: linear-gradient(160deg, #2D9CDB, #0A5C8C);
-}
-.postage-stamp.tone-c {
-  background: linear-gradient(160deg, #56B4E9, #1A6B9E);
-}
-.postage-stamp.tone-d {
-  background: linear-gradient(160deg, #7EC8E3, #2D7FB3);
-}
-
-/* ===== EMPTY STAMP SLOT ===== */
-.postage-stamp-empty {
-  aspect-ratio: 1 / 1.2;
-  border: 2px dashed var(--sky-3);
-  border-radius: 4px;
-  background: var(--sky-1);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  color: var(--gray-300);
-  transition: all 0.2s ease;
-}
-.postage-stamp-empty i {
-  font-size: 1.2rem;
-  opacity: 0.5;
-}
-.postage-stamp-empty span {
-  font-size: 0.5rem;
-  font-weight: 600;
-  opacity: 0.4;
-}
-.postage-stamp-empty:hover {
-  border-color: var(--primary-blue);
-  background: var(--primary-light);
-}
-
-/* ===== COVER PAGES ===== */
-.stampbook-grid.is-cover {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 6px;
-  min-height: 200px;
-  padding: 10px;
-}
-.stampbook-cover-icon {
-  font-size: 2.4rem;
-  color: var(--primary-blue);
-  opacity: 0.6;
-}
-.stampbook-cover-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--primary-blue);
-}
-.stampbook-cover-name {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-700);
-  font-size: 1.1rem;
-}
-.stampbook-cover-count {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--white);
-  background: var(--primary-blue);
-  border-radius: 999px;
-  padding: 2px 14px;
-  font-size: 0.8rem;
-}
-.stampbook-cover-hint {
-  font-size: 0.7rem;
-  color: var(--gray-400);
-  font-style: italic;
-  max-width: 200px;
-}
-
-/* ===== PAGE FLIP (EPUB-style 3D page turn) ===== */
-/* The flipping "leaf" sits exactly on top of the real right/left page while
-   it turns, showing the outgoing content on its front face and the
-   incoming content (already committed to the real DOM underneath) on its
-   back face — so when the rotation finishes and the leaf is removed, the
-   real page underneath lines up perfectly. */
-.page-flip-overlay {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 20;
-  transform-style: preserve-3d;
-  pointer-events: none;
-  transition-property: transform;
-  transition-duration: 700ms;
-  transition-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
-}
-.page-flip-overlay.flip-forward {
-  transform-origin: left center; /* hinge = spine, on the leaf's left edge */
-  transform: rotateY(0deg);
-}
-.page-flip-overlay.flip-forward.is-flipping {
-  transform: rotateY(-180deg);
-}
-.page-flip-overlay.flip-backward {
-  transform-origin: right center; /* hinge = spine, on the leaf's right edge */
-  transform: rotateY(0deg);
-}
-.page-flip-overlay.flip-backward.is-flipping {
-  transform: rotateY(180deg);
-}
-
-.page-flip-face {
-  position: absolute;
-  inset: 0;
-  padding: 20px 18px;
-  background: var(--white);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  overflow: hidden;
-}
-.page-flip-face::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
+    radial-gradient(circle var(--perf-r) at 100% var(--perf-gap), transparent 99%, #000 100%) right / 100% var(--perf-gap) repeat-y;mask-composite: intersect, exclude, exclude, exclude;pointer-events: none;background: rgba(255,255,255,0.06)}
+.postage-stamp::after{content: "";position: absolute;pointer-events: none}
+.postage-stamp-inner{position: relative;z-index: 1;width: 100%;height: 100%;display: flex;flex-direction: column;align-items: center;justify-content: center}
+.postage-stamp-icon{border-radius: 50%;overflow: hidden;background: var(--white);display: flex;align-items: center;justify-content: center;flex-shrink: 0}
+.postage-stamp-icon img{width: 90%;height: 90%;object-fit: contain}
+.postage-stamp-icon i{font-size: 1rem}
+.postage-stamp-caption{font-family: var(--font-heading);font-weight: 600;line-height: 1.2;display: -webkit-box;-webkit-line-clamp: 2;line-clamp: 2;-webkit-box-orient: vertical;overflow: hidden;padding: 0 2px}
+.postage-stamp-date{letter-spacing: 0.3px}
+.postage-stamp-value{position: absolute;top: 4px;right: 6px;font-family: var(--font-heading);font-weight: 800;font-size: 0.5rem;color: rgba(255,255,255,0.60);background: rgba(0,0,0,0.20);border-radius: 3px;padding: 1px 5px}
+.postage-stamp-empty{border: 2px dashed var(--sky-3);display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 2px;transition: all 0.2s ease}
+.postage-stamp-empty i{font-size: 1.2rem;opacity: 0.5}
+.postage-stamp-empty span{font-size: 0.5rem;font-weight: 600;opacity: 0.4}
+.postage-stamp-empty:hover{border-color: var(--primary-blue);background: var(--primary-light)}
+.stampbook-grid.is-cover{display: flex;flex-direction: column;align-items: center;justify-content: center;text-align: center;padding: 10px}
+.stampbook-cover-icon{font-size: 2.4rem;color: var(--primary-blue);opacity: 0.6}
+.stampbook-cover-title{font-family: var(--font-display);font-weight: 700;font-size: 1rem;color: var(--primary-blue)}
+.stampbook-cover-name{font-family: var(--font-heading);font-weight: 700;color: var(--gray-700);font-size: 1.1rem}
+.stampbook-cover-count{font-family: var(--font-heading);font-weight: 700;color: var(--white);background: var(--primary-blue);border-radius: 999px;padding: 2px 14px;font-size: 0.8rem}
+.stampbook-cover-hint{font-size: 0.7rem;color: var(--gray-400);font-style: italic;max-width: 200px}
+.page-flip-face{position: absolute;inset: 0;padding: 20px 18px;background: var(--white);backface-visibility: hidden;-webkit-backface-visibility: hidden;overflow: hidden}
+.page-flip-face::after{content: "";position: absolute;inset: 0;background-image:
     radial-gradient(circle at 20% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%),
-    radial-gradient(circle at 80% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%);
-  pointer-events: none;
+    radial-gradient(circle at 80% 50%, rgba(26, 140, 216, 0.03) 0%, transparent 60%);pointer-events: none}
+.page-flip-face.page-flip-back{transform: rotateY(180deg)}
+.stampbook-nav{display: flex;align-items: center;justify-content: space-between;margin-top: 16px;gap: 10px;flex-wrap: wrap}
+.stampbook-nav .btn{font-weight: 600;padding: 6px 18px;font-size: 0.85rem}
+.stampbook-pageindicator{font-family: var(--font-heading);font-weight: 700;font-size: 0.9rem}
+.card-magic{background: var(--white);border: 2px solid var(--sky-2);box-shadow: var(--shadow-soft)}
+.card-magic .card-header-magic{font-family: var(--font-heading);font-weight: 700;color: var(--gray-700);padding: 14px 20px}
+.btn-magic-gold{border: none;color: var(--white);font-weight: 700;padding: 10px 26px;transition: all 0.2s ease}
+.btn-magic-gold:hover{color: var(--white)}
+.btn-purple{color: var(--white);border: none;font-weight: 700;padding: 10px 22px}
+.btn-purple:hover{color: var(--white);filter: brightness(1.08)}
+.form-control-magic{padding: 10px 14px;font-weight: 500;background: var(--white);transition: all 0.2s ease}
+.form-control-magic:focus{border-color: var(--primary-blue);box-shadow: 0 0 0 4px rgba(26, 140, 216, 0.12)}
+.login-wrap{min-height: 100vh;display: flex;align-items: center;justify-content: center;padding: 24px}
+.login-card{width: 100%;max-width: 440px;background: var(--white);border-radius: var(--radius-lg);box-shadow: var(--shadow-deep);border: 2px solid var(--sky-2);padding: 40px 34px;text-align: center}
+.login-logo{height: 60px;width: auto;margin-bottom: 8px}
+.role-toggle .btn{font-weight: 700;padding: 8px 24px}
+.role-toggle .btn-magic-gold{background: var(--primary-blue);color: var(--white)}
+.role-toggle .btn-magic-gold:hover{background: var(--primary-dark);color: var(--white)}
+.role-toggle .btn-magic-outline{border-color: var(--gray-300);color: var(--gray-500)}
+.role-toggle .btn-magic-outline:hover{border-color: var(--primary-blue);color: var(--primary-blue);background: var(--primary-light)}
+.stamp-login-stage{min-height: 100vh;display: flex;align-items: center;justify-content: center;padding: 32px 20px;position: relative;z-index: 1}
+.stamp-login-shell{width: 100%;max-width: 900px;display: flex;flex-wrap: wrap;background: var(--white);box-shadow: var(--shadow-deep);border: 2px solid var(--sky-2);overflow: hidden;animation: bookOpen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both}
+@media(prefers-reduced-motion:reduce){
+  .stamp-login-shell{animation: none}
 }
-.page-flip-face.page-flip-back {
-  transform: rotateY(180deg);
+.stamp-login-info{flex: 1 1 320px;padding: 40px 36px;display: flex;flex-direction: column;justify-content: center;position: relative}
+.stamp-login-info .eyebrow{margin-bottom: 6px}
+.stamp-login-info h1{font-family: var(--font-display);font-weight: 800;font-size: clamp(1.5rem, 3.4vw, 1.9rem);margin-bottom: 10px}
+.stamp-login-info .lead-text{font-size: 0.95rem;line-height: 1.6;margin-bottom: 24px}
+.how-it-works{list-style: none;padding: 0;margin: 0 0 26px;display: flex;flex-direction: column;gap: 14px}
+.how-it-works li{display: flex;align-items: flex-start;gap: 12px}
+.how-it-works .step-num{flex: none;width: 26px;height: 26px;border-radius: 50%;border: 1px solid rgba(255,255,255,0.35);font-family: var(--font-heading);font-weight: 700;font-size: 0.8rem;display: flex;align-items: center;justify-content: center}
+.how-it-works .step-text{font-size: 0.88rem;line-height: 1.5;padding-top: 3px}
+.stamp-pin{width: 96px;margin: 4px 0 0 auto;transform: rotate(-7deg);filter: drop-shadow(0 10px 16px rgba(0,0,0,0.28))}
+.stamp-pin .postage-stamp{width: 100%;cursor: default}
+.stamp-pin .postage-stamp:hover{transform: none}
+.stamp-login-form-panel{flex: 1 1 340px;padding: 40px 36px;display: flex;flex-direction: column;justify-content: center}
+.stamp-login-form-panel .form-logo-wrap{text-align: center;margin-bottom: 24px}
+.stamp-login-form-panel .login-logo{height: 52px;width: auto;display: inline-block;margin-bottom: 0}
+.stamp-login-form-panel .role-toggle{margin-bottom: 22px}
+.stamp-login-form-panel .form-label{color: var(--primary-blue)}
+@media(max-width:575.98px){
+  .stamp-login-info,.stamp-login-form-panel{padding: 30px 24px}
+  .stamp-pin{display: none}
+  .stamp-login-form-panel .form-logo-wrap{margin-bottom: 16px}
+  .stamp-login-form-panel .login-logo{height: 40px}
 }
-
-/* Soft shadow that sweeps across the leaf mid-turn, like light catching a
-   real page as it curls off the spine. */
-.page-flip-overlay::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: linear-gradient(90deg, rgba(10, 40, 70, 0.30), transparent 40%, transparent 60%, rgba(10, 40, 70, 0.30));
-  opacity: 0;
-  transition: opacity 350ms ease-in-out;
-  pointer-events: none;
+.nav-pills .nav-link{color: var(--gray-500);font-weight: 600;padding: 8px 18px;transition: all 0.2s ease}
+.nav-pills .nav-link:hover{background: var(--primary-light);color: var(--primary-blue)}
+.nav-pills .nav-link.active{color: var(--white)}
+.reward-card{background: var(--white);border: 2px solid var(--sky-2);overflow: hidden;box-shadow: var(--shadow-soft);height: 100%;display: flex;flex-direction: column;transition: all 0.2s ease}
+.reward-card:hover{box-shadow: var(--shadow-medium)}
+.reward-card .reward-image{height: 140px;display: flex;align-items: center;justify-content: center;overflow: hidden;padding: 12px}
+.reward-card .reward-image img{max-width: 100%;max-height: 100%;width: auto;height: auto;object-fit: contain;border-radius: 8px}
+.reward-card .reward-body{padding: 14px 16px;flex: 1}
+.reward-req{font-family: var(--font-heading);font-weight: 700;color: var(--primary-blue)}
+.badge-status-active{background: var(--success)}
+.badge-status-pending{background: var(--warning)}
+.badge-status-rejected{background: var(--danger)}
+.footer-magic{text-align: center;color: var(--gray-400);font-size: 0.8rem;padding: 30px 0 10px}
+.loading-overlay{position: fixed;inset: 0;z-index: 2000;display: flex;flex-direction: column;align-items: center;justify-content: center;gap: 16px;background: rgba(240, 248, 255, 0.88);backdrop-filter: blur(4px);-webkit-backdrop-filter: blur(4px);color: var(--primary-blue);font-family: var(--font-heading);font-weight: 600;font-size: 0.95rem;text-align: center;padding: 20px;cursor: wait}
+.spinner-magic{width: 48px;height: 48px;border: 4px solid var(--sky-2);border-top-color: var(--primary-blue);border-radius: 50%;animation: spinMagic 0.8s linear infinite}
+@media(prefers-reduced-motion:reduce){
+  .spinner-magic{animation-duration: 1.6s}
 }
-.page-flip-overlay.is-flipping::before {
-  opacity: 1;
+@media(max-width:575.98px){
+  .passport-header{padding: 16px;gap: 10px}
+  .passport-header .seal{width: 56px;height: 56px;padding: 6px}
+  .login-card{padding: 24px 18px}
+  .login-logo{height: 48px}
+  .navbar-logo{height: 26px}
+  .navbar-magic .navbar-brand{font-size: 0.9rem}
+  .stampbook-spread{flex-direction: column}
+  .stampbook-spine{width: 100%;height: 10px}
+  .stampbook-spine::after{display: none}
+  .stampbook-page{padding: 14px 12px}
+  .page-flip-face{padding: 14px 12px}
+  .stampbook-nav{justify-content: center}
+  .stampbook-pageindicator{order: -1;flex-basis: 100%;text-align: center}
+  .stat-tile{padding: 12px 8px}
+  .stat-tile .stat-value{font-size: 1.4rem}
+  .reward-card .reward-image{height: 110px}
+  .table-responsive{font-size: 0.8rem}
 }
-
-/* A faint contact shadow cast by the lifted leaf onto the page(s) beneath. */
-.page-flip-overlay {
-  box-shadow: 0 0 0 rgba(0,0,0,0);
-  transition-property: transform, box-shadow;
+@media (min-width: 576px) and (max-width: 991.98px){
+  .passport-header{padding: 20px 24px}
+  .stat-tile .stat-value{font-size: 1.6rem}
+  .reward-card .reward-image{height: 125px}
 }
-.page-flip-overlay.is-flipping {
-  box-shadow: 0 20px 40px rgba(10, 40, 70, 0.22);
+@media (min-width: 992px) and (max-width: 1439.98px){
+  .stampbook-page{padding: 24px 22px}
+  .page-flip-face{padding: 24px 22px}
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .page-flip-overlay { transition: none !important; }
+@media(min-width:1440px){
+  .container{max-width: 1360px}
+  .passport-header{padding: 30px 38px}
+  .stampbook-page{padding: 28px 28px}
+  .page-flip-face{padding: 28px 28px}
+  .stat-tile .stat-value{font-size: 2.2rem}
 }
-
-/* ===== STAMPBOOK NAVIGATION ===== */
-.stampbook-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 16px;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.stampbook-nav .btn {
-  border-radius: 999px;
-  font-weight: 600;
-  padding: 6px 18px;
-  font-size: 0.85rem;
-}
-.stampbook-nav .btn-outline-primary {
-  border-color: var(--primary-blue);
-  color: var(--primary-blue);
-}
-.stampbook-nav .btn-outline-primary:hover {
-  background: var(--primary-blue);
-  color: var(--white);
-}
-.stampbook-pageindicator {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-600);
-  font-size: 0.9rem;
-}
-
-/* ===== CARDS ===== */
-.card-magic {
-  background: var(--white);
-  border-radius: var(--radius-md);
-  border: 2px solid var(--sky-2);
-  box-shadow: var(--shadow-soft);
-}
-.card-magic .card-header-magic {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--gray-700);
-  border-bottom: 2px solid var(--sky-1);
-  padding: 14px 20px;
-}
-
-/* ===== BUTTONS ===== */
-.btn-magic-gold {
-  background: linear-gradient(135deg, var(--primary-blue), var(--primary-dark));
-  border: none;
-  color: var(--white);
-  font-weight: 700;
-  border-radius: 999px;
-  padding: 10px 26px;
-  box-shadow: 0 4px 16px rgba(26, 140, 216, 0.30);
-  transition: all 0.2s ease;
-}
-.btn-magic-gold:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(26, 140, 216, 0.40);
-  color: var(--white);
-}
-.btn-purple {
-  background: linear-gradient(135deg, var(--primary-blue), var(--primary-dark));
-  color: var(--white);
-  border: none;
-  border-radius: 999px;
-  font-weight: 700;
-  padding: 10px 22px;
-}
-.btn-purple:hover { color: var(--white); filter: brightness(1.08); }
-
-/* ===== FORM CONTROLS ===== */
-.form-control-magic {
-  border-radius: var(--radius-sm);
-  border: 2px solid var(--sky-2);
-  padding: 10px 14px;
-  font-weight: 500;
-  background: var(--white);
-  transition: all 0.2s ease;
-}
-.form-control-magic:focus {
-  border-color: var(--primary-blue);
-  box-shadow: 0 0 0 4px rgba(26, 140, 216, 0.12);
-}
-.form-select {
-  border-radius: var(--radius-sm);
-  border: 2px solid var(--sky-2);
-}
-.form-select:focus {
-  border-color: var(--primary-blue);
-  box-shadow: 0 0 0 4px rgba(26, 140, 216, 0.12);
-}
-
-/* ===== LOGIN (simple / redirect card — used by index.html) ===== */
-.login-wrap {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.login-card {
-  width: 100%;
-  max-width: 440px;
-  background: var(--white);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-deep);
-  border: 2px solid var(--sky-2);
-  padding: 40px 34px;
-  text-align: center;
-}
-.login-logo {
-  height: 60px;
-  width: auto;
-  margin-bottom: 8px;
-}
-.role-toggle .btn {
-  border-radius: 999px;
-  font-weight: 700;
-  padding: 8px 24px;
-}
-.role-toggle .btn-magic-gold {
-  background: var(--primary-blue);
-  color: var(--white);
-}
-.role-toggle .btn-magic-gold:hover {
-  background: var(--primary-dark);
-  color: var(--white);
-}
-.role-toggle .btn-magic-outline {
-  border-color: var(--gray-300);
-  color: var(--gray-500);
-}
-.role-toggle .btn-magic-outline:hover {
-  border-color: var(--primary-blue);
-  color: var(--primary-blue);
-  background: var(--primary-light);
-}
-
-/* ===== LOGIN PAGE — split "book" layout (login.html) ===== */
-.stamp-login-stage {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 20px;
-  position: relative;
-  z-index: 1;
-}
-.stamp-login-shell {
-  width: 100%;
-  max-width: 900px;
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--white);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-deep);
-  border: 2px solid var(--sky-2);
-  overflow: hidden;
-  animation: bookOpen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .stamp-login-shell { animation: none; }
-}
-
-/* ---------- LEFT: what the stamp book is (blue side) ---------- */
-.stamp-login-info {
-  flex: 1 1 320px;
-  background: linear-gradient(150deg, var(--primary-blue), var(--primary-dark));
-  color: var(--white);
-  padding: 40px 36px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  position: relative;
-}
-.stamp-login-info .eyebrow { color: var(--gold); margin-bottom: 6px; }
-.stamp-login-info h1 {
-  color: var(--white);
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.5rem, 3.4vw, 1.9rem);
-  margin-bottom: 10px;
-}
-.stamp-login-info .lead-text {
-  color: rgba(255,255,255,0.88);
-  font-size: 0.95rem;
-  line-height: 1.6;
-  margin-bottom: 24px;
-}
-
-.how-it-works { list-style: none; padding: 0; margin: 0 0 26px; display: flex; flex-direction: column; gap: 14px; }
-.how-it-works li { display: flex; align-items: flex-start; gap: 12px; }
-.how-it-works .step-num {
-  flex: none;
-  width: 26px; height: 26px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.16);
-  border: 1px solid rgba(255,255,255,0.35);
-  color: var(--gold);
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 0.8rem;
-  display: flex; align-items: center; justify-content: center;
-}
-.how-it-works .step-text { font-size: 0.88rem; line-height: 1.5; color: rgba(255,255,255,0.92); padding-top: 3px; }
-.how-it-works .step-text strong { color: var(--white); }
-
-/* small preview of an actual stamp card from the album, pinned in the corner */
-.stamp-pin {
-  width: 96px;
-  margin: 4px 0 0 auto;
-  transform: rotate(-7deg);
-  filter: drop-shadow(0 10px 16px rgba(0,0,0,0.28));
-}
-.stamp-pin .postage-stamp { width: 100%; cursor: default; }
-.stamp-pin .postage-stamp:hover { transform: none; }
-
-/* ---------- RIGHT: the actual login forms (white side) ---------- */
-.stamp-login-form-panel {
-  flex: 1 1 340px;
-  padding: 40px 36px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-/* Brand logo lives on this white side, centered above the sign-in forms */
-.stamp-login-form-panel .form-logo-wrap {
-  text-align: center;
-  margin-bottom: 24px;
-}
-.stamp-login-form-panel .login-logo {
-  height: 52px;
-  width: auto;
-  display: inline-block;
-  margin-bottom: 0;
-}
-
-.stamp-login-form-panel .role-toggle { margin-bottom: 22px; }
-.stamp-login-form-panel .form-label { color: var(--primary-blue); }
-
-@media (max-width: 575.98px) {
-  .stamp-login-info, .stamp-login-form-panel { padding: 30px 24px; }
-  .stamp-pin { display: none; } /* keep the mobile view focused on the form */
-  .stamp-login-form-panel .form-logo-wrap { margin-bottom: 16px; }
-  .stamp-login-form-panel .login-logo { height: 40px; }
-}
-
-/* ===== NAV TABS (HR) ===== */
-.nav-pills .nav-link {
-  color: var(--gray-500);
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 8px 18px;
-  transition: all 0.2s ease;
-}
-.nav-pills .nav-link:hover {
-  background: var(--primary-light);
-  color: var(--primary-blue);
-}
-.nav-pills .nav-link.active {
-  background: var(--primary-blue);
-  color: var(--white);
-  box-shadow: 0 4px 16px rgba(26, 140, 216, 0.30);
-}
-
-/* ===== REWARD CARDS ===== */
-.reward-card {
-  background: var(--white);
-  border-radius: var(--radius-md);
-  border: 2px solid var(--sky-2);
-  overflow: hidden;
-  box-shadow: var(--shadow-soft);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  transition: all 0.2s ease;
-}
-.reward-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-medium);
-}
-.reward-card .reward-image {
-  height: 140px;
-  background: linear-gradient(135deg, var(--primary-light), var(--sky-3));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 12px;
-}
-.reward-card .reward-image img {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  border-radius: 8px;
-}
-.reward-card .reward-body { padding: 14px 16px; flex: 1; }
-.reward-req {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--primary-blue);
-}
-
-/* ===== BADGES ===== */
-.badge-status-active { background: var(--success); }
-.badge-status-pending { background: var(--warning); }
-.badge-status-rejected { background: var(--danger); }
-
-/* ===== FOOTER ===== */
-.footer-magic {
-  text-align: center;
-  color: var(--gray-400);
-  font-size: 0.8rem;
-  padding: 30px 0 10px;
-}
-
-/* ===== LOADING OVERLAY ===== */
-/* Full-screen blocking overlay used by showLoading()/hideLoading() in
-   auth.js and employee.js. Sits above Bootstrap modals (z-index 1050-1060)
-   so it also blocks re-clicks on a confirm button inside an open modal
-   (e.g. "ยืนยันการแลกรางวัล" / "มอบแสตมป์") while a request is in flight. */
-.loading-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: rgba(240, 248, 255, 0.88);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  color: var(--primary-blue);
-  font-family: var(--font-heading);
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-align: center;
-  padding: 20px;
-  cursor: wait;
-}
-.spinner-magic {
-  width: 48px;
-  height: 48px;
-  border: 4px solid var(--sky-2);
-  border-top-color: var(--primary-blue);
-  border-radius: 50%;
-  animation: spinMagic 0.8s linear infinite;
-}
-@keyframes spinMagic {
-  to { transform: rotate(360deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spinner-magic { animation-duration: 1.6s; }
-}
-
-/* ===== RESPONSIVE ===== */
-
-/* Mobile: <576px */
-@media (max-width: 575.98px) {
-  .passport-header { padding: 16px; gap: 10px; }
-  .passport-header .seal { width: 56px; height: 56px; padding: 6px; }
-  .login-card { padding: 24px 18px; }
-  .login-logo { height: 48px; }
-  .navbar-logo { height: 26px; }
-  .navbar-magic .navbar-brand { font-size: 0.9rem; }
-  
-  .stampbook-spread { flex-direction: column; min-height: 300px; }
-  .stampbook-spine { width: 100%; height: 10px; }
-  .stampbook-spine::after { display: none; }
-  .stampbook-page { padding: 14px 12px; }
-  .page-flip-face { padding: 14px 12px; }
-  .stampbook-grid { gap: 8px; }
-  .stampbook-nav { justify-content: center; }
-  .stampbook-pageindicator { order: -1; flex-basis: 100%; text-align: center; }
-  
-  .stat-tile { padding: 12px 8px; }
-  .stat-tile .stat-value { font-size: 1.4rem; }
-  .stat-tile .stat-label { font-size: 0.65rem; }
-  .reward-card .reward-image { height: 110px; }
-  .table-responsive { font-size: 0.8rem; }
-}
-
-/* Tablet: 576px - 991px */
-@media (min-width: 576px) and (max-width: 991.98px) {
-  .passport-header { padding: 20px 24px; }
-  .stat-tile .stat-value { font-size: 1.6rem; }
-  .reward-card .reward-image { height: 125px; }
-}
-
-/* Desktop: 992px - 1439px */
-@media (min-width: 992px) and (max-width: 1439.98px) {
-  .stampbook-page { padding: 24px 22px; }
-  .page-flip-face { padding: 24px 22px; }
-}
-
-/* Wide: >=1440px */
-@media (min-width: 1440px) {
-  .container { max-width: 1360px; }
-  .passport-header { padding: 30px 38px; }
-  .stampbook-spread { min-height: 420px; }
-  .stampbook-page { padding: 28px 28px; }
-  .page-flip-face { padding: 28px 28px; }
-  .stampbook-grid { gap: 14px; }
-  .stat-tile .stat-value { font-size: 2.2rem; }
-}
-/* ===== FACTORY THEME (ทับค่าเดิมด้านบน) ===== */
-:root{
-  --primary-blue:#1557A6;--primary-dark:#10263F;--primary-light:#E5EEF8;
-  --sky-1:#F1F4F7;--sky-2:#CBD3DC;--sky-3:#AAB6C3;--gold:#FFC20E;--ink:#1746A2;
-  --gray-400:#5B6776;--success:#18794E;--warning:#FFC20E;--danger:#C62828;
-  --radius-lg:8px;--radius-md:6px;--radius-sm:4px;
-  --shadow-soft:0 1px 3px rgba(16,38,63,.12);--shadow-medium:0 3px 10px rgba(16,38,63,.16);--shadow-deep:0 8px 24px rgba(16,38,63,.18);
-}
-body{background:#E9EDF1}
+:root{--success:#18794E;--warning:#FFC20E;--danger:#C62828}
 .sparkle-field{display:none}
 .text-muted-light{color:var(--gray-400)}
-.hazard,.navbar-magic::after,.passport-header::after,.stamp-login-info::before{
-  content:"";position:absolute;left:0;right:0;height:6px;
-  background:repeating-linear-gradient(-45deg,var(--gold) 0 12px,#1B1F24 12px 24px)}
-.navbar-magic{position:relative;background:var(--primary-dark);border:0;padding-top:10px;padding-bottom:16px}
+.navbar-magic::after,.passport-header::after,.stamp-login-info::before{content:"";position:absolute;left:0;right:0}
+.navbar-magic{position:relative;border:0;padding-top:10px;padding-bottom:16px}
 .navbar-magic::after,.passport-header::after{bottom:0}
 .stamp-login-info::before{top:0}
-.navbar-magic .navbar-brand{color:#fff!important}
-.navbar-magic .text-muted-light{color:#D5DEE8}
-.navbar-logo{background:#fff;padding:3px 6px;border-radius:4px}
-.navbar-magic .btn-magic-outline{border-color:var(--gold);color:var(--gold)}
-.navbar-magic .btn-magic-outline:hover{background:var(--gold);color:var(--primary-dark)}
+.navbar-logo{background:#fff;border-radius:4px}
 .passport-book{border:0;animation:none}
-.passport-header{background:var(--primary-dark);padding-bottom:30px}
-.passport-header .text-muted-light{color:#D5DEE8}
+.passport-header{padding-bottom:30px}
 .passport-header .eyebrow{display:none}
 .passport-header .seal{border-radius:6px}
-.level-badge{background:var(--gold);color:var(--primary-dark);border-radius:4px}
-.level-badge i{color:var(--primary-dark)}
+.level-badge{border-radius:4px}
 .journey-track{height:16px;border-radius:3px}
-.journey-fill{border-radius:0;background:var(--gold)}
+.journey-fill{border-radius:0}
 .stat-tile{text-align:left;border:0;border-left:6px solid var(--gold)}
 .stat-tile:hover,.reward-card:hover{transform:none}
 .stat-tile .stat-value{color:var(--primary-dark)}
 .stat-tile .stat-label{font-size:.85rem;text-transform:none;letter-spacing:0}
-.btn-magic-gold,.btn-purple{background:var(--primary-blue);border-radius:4px;box-shadow:none;min-height:44px}
+.btn-magic-gold,.btn-purple{background:var(--primary-blue);box-shadow:none;min-height:44px}
 .btn-magic-gold:hover,.btn-purple:hover{background:var(--primary-dark);transform:none;box-shadow:none}
-.btn-sm.btn-magic-gold,.btn-sm.btn-purple{min-height:36px;padding:6px 14px}
+.btn-sm.btn-magic-gold,.btn-sm.btn-purple{padding:6px 14px}
 .btn-magic-outline,.role-toggle .btn,.nav-pills .nav-link,.stampbook-nav .btn{border-radius:4px}
-.nav-pills .nav-link.active{background:var(--primary-dark);box-shadow:inset 0 -4px 0 var(--gold)}
 .card-magic,.reward-card{border-width:1px}
 .card-magic .card-header-magic{border-bottom:2px solid var(--primary-dark)}
 .table thead th{background:var(--sky-1);color:var(--primary-dark);white-space:nowrap}
 .badge-status-pending{color:#1B1F24}
 .reward-card .reward-image{background:var(--sky-1)}
-.stamp-login-info{background:var(--primary-dark);padding-top:46px}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-
-/* ---------- สมุดสะสมแสตมป์: สมุดปกแข็ง + ตราประทับหมึก ---------- */
-.stampbook{background:var(--primary-dark);padding:14px;border-radius:10px;box-shadow:var(--shadow-deep)}
+.stamp-login-info{padding-top:46px}
+.stampbook{padding:14px;border-radius:10px;box-shadow:var(--shadow-deep)}
 .stampbook-title{color:var(--primary-dark);font-size:1.35rem}
-.stampbook-spread{border:0;border-radius:4px;box-shadow:none;min-height:420px}
-.stampbook-page,.page-flip-face{
-  background-color:#FCFDFB;
-  background-image:linear-gradient(#E3EAF0 1px,transparent 1px),linear-gradient(90deg,#E3EAF0 1px,transparent 1px);
-  background-size:22px 22px}
-.stampbook-spine{background:linear-gradient(90deg,#D5DBE1,#8D99A6,#D5DBE1);box-shadow:none}
+.stampbook-spread{border:0;border-radius:4px;min-height:420px}
+.stampbook-page,.page-flip-face{background-size:22px 22px}
+.stampbook-spine{box-shadow:none}
 .stampbook-spine::after{border:0;border-left:3px dashed #fff;left:5px}
 .stampbook-page-header{color:var(--primary-dark);font-size:.85rem;letter-spacing:0;text-transform:none;border-bottom:2px solid var(--primary-dark)}
 .stampbook-grid{gap:10px;counter-reset:slot}
 .postage-stamp,.postage-stamp-empty{counter-increment:slot;aspect-ratio:1;width:100%;max-width:150px;justify-self:center;border-radius:50%}
-.postage-stamp,.postage-stamp.tone-b{
-  background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:none;padding:4px;transform:rotate(-6deg)}
-.postage-stamp.tone-b{--ink:#0B6B57;transform:rotate(5deg)}
+.postage-stamp,.postage-stamp.tone-b{background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:none;padding:4px;transform:rotate(-6deg)}
+.postage-stamp.tone-b{transform:rotate(5deg)}
 .postage-stamp:hover{transform:none;box-shadow:0 0 0 4px rgba(23,70,162,.15)}
 .postage-stamp::before{display:none}
 .postage-stamp::after{inset:4px;border:1px dashed var(--ink);border-radius:50%}
@@ -1116,30 +218,25 @@ body{background:#E9EDF1}
 .postage-stamp-caption{font-size:clamp(.62rem,1.6vw,.75rem);max-width:88%}
 .postage-stamp-date{font-size:.6rem;opacity:1}
 .postage-stamp.is-used{--ink:#6B7480;background:#EEF0F2}
-.postage-stamp.is-used .postage-stamp-inner{opacity:.55}
-.postage-stamp.is-used .postage-stamp-inner::before{
-  content:"ใช้แล้ว";position:absolute;top:38%;z-index:2;transform:rotate(-14deg);
-  border:2px solid var(--danger);color:var(--danger);background:#fff;font-weight:800;font-size:.75rem;padding:0 8px}
+.postage-stamp.is-used .postage-stamp-inner::before{content:"ใช้แล้ว";position:absolute;top:38%;z-index:2;transform:rotate(-14deg);border:2px solid var(--danger);color:var(--danger);background:#fff;font-weight:800;font-size:.75rem;padding:0 8px}
 .postage-stamp.is-used .postage-stamp-inner{opacity:1}
 .postage-stamp.is-used .postage-stamp-caption,.postage-stamp.is-used .postage-stamp-date,.postage-stamp.is-used .postage-stamp-icon{opacity:.6}
 .postage-stamp-empty{border-color:var(--sky-3);background:transparent;color:var(--gray-400)}
 .postage-stamp-empty i,.postage-stamp-empty span{display:none}
 .postage-stamp-empty::after{content:counter(slot);font-size:1.3rem;font-weight:700;opacity:.45}
-.stampbook-grid.is-cover{min-height:320px;background:var(--primary-blue);border:6px double var(--gold);border-radius:6px;gap:10px}
-.is-cover .stampbook-cover-icon{color:var(--gold);opacity:1;font-size:3rem}
-.is-cover .stampbook-cover-title,.is-cover .stampbook-cover-name{color:#fff}
-.is-cover .stampbook-cover-count{background:var(--gold);color:var(--primary-dark);border-radius:4px}
-.is-cover .stampbook-cover-hint{color:#E5EEF8;font-style:normal;font-size:.8rem}
-.stampbook-pageindicator{color:#fff}
-.stampbook-nav .btn-outline-primary{background:var(--gold);border-color:var(--gold);color:var(--primary-dark);min-height:44px}
-.stampbook-nav .btn-outline-primary:hover{background:#fff;color:var(--primary-dark)}
+.stampbook-grid.is-cover{border-radius:6px;gap:10px}
+.is-cover .stampbook-cover-icon{opacity:1;font-size:3rem}
+.is-cover .stampbook-cover-count{color:var(--primary-dark);border-radius:4px}
+.is-cover .stampbook-cover-hint{font-style:normal;font-size:.8rem}
+.stampbook-nav .btn-outline-primary{min-height:44px}
 .stamp-pin .postage-stamp-value{display:none}
-@media(max-width:575.98px){.stampbook{padding:8px}.stampbook-grid{gap:6px}.postage-stamp-icon{display:none}.stampbook-spine{display:none}}
-
-/* ===== ธีมฟ้า-ขาว โรงงานผลิตเครื่องปรับอากาศ ===== */
-:root{--primary-blue:#0877C9;--primary-dark:#07528F;--primary-light:#E3F4FD;--sky-1:#F2FAFF;--sky-2:#C9E6F8;--sky-3:#9BD0F0;--gold:#7FD6FF;--ink:#0868B0;--gray-800:#123A5A;--gray-700:#294B66}
-body{background:linear-gradient(180deg,#DFF2FD 0,#F7FCFF 360px,#fff 100%)}
-/* ลายบานเกล็ดช่องลมแอร์ แทนแถบคาดเตือน */
+@media(max-width:575.98px){
+  .stampbook{padding:8px}
+  .stampbook-grid{gap:6px}
+  .postage-stamp-icon{display:none}
+  .stampbook-spine{display:none}
+}
+:root{--gold:#7FD6FF;--ink:#0868B0}
 .navbar-magic::after,.passport-header::after,.stamp-login-info::before{height:8px;background:repeating-linear-gradient(180deg,#8FD3F8 0 2px,#fff 2px 4px)}
 .navbar-magic{background:#fff;box-shadow:var(--shadow-soft)}
 .navbar-magic .navbar-brand{color:var(--primary-dark)!important}
@@ -1147,64 +244,50 @@ body{background:linear-gradient(180deg,#DFF2FD 0,#F7FCFF 360px,#fff 100%)}
 .navbar-logo{padding:0}
 .navbar-magic .btn-magic-outline{border-color:var(--primary-blue);color:var(--primary-blue)}
 .navbar-magic .btn-magic-outline:hover{background:var(--primary-blue);color:#fff}
-.passport-header,.stamp-login-info{background:linear-gradient(135deg,#0877C9,#07528F)}
-.passport-header .text-muted-light{color:#E3F4FD}
 .level-badge{background:#fff;color:var(--primary-dark)}
 .level-badge i{color:var(--primary-blue)}
 .journey-fill{background:linear-gradient(90deg,#7FD6FF,#0877C9)}
 .stat-tile{border-left-color:var(--primary-blue)}
 .nav-pills .nav-link.active{background:var(--primary-blue);box-shadow:none}
 :focus-visible{outline-color:var(--primary-dark)}
-/* สมุดแสตมป์ */
-.stampbook{background:linear-gradient(160deg,#BDE3FA,#8CCBF0)}
 .stampbook-page,.page-flip-face{background-color:#fff;background-image:linear-gradient(#E6F4FD 1px,transparent 1px),linear-gradient(90deg,#E6F4FD 1px,transparent 1px)}
 .stampbook-spine{background:linear-gradient(90deg,#E3F4FD,#9BD0F0,#E3F4FD)}
 .postage-stamp.tone-b{--ink:#00798C}
-.stampbook-grid.is-cover{background:linear-gradient(160deg,#0877C9,#07528F);border:6px double #CDEEFF}
-.is-cover .stampbook-cover-icon{color:#CDEEFF}
 .is-cover .stampbook-cover-count{background:#fff}
 .stampbook-pageindicator{color:#073F6E}
 .stampbook-nav .btn-outline-primary{background:#fff;border-color:#fff;color:var(--primary-dark)}
 .stampbook-nav .btn-outline-primary:hover{background:var(--primary-dark);color:#fff}
-
-/* ===== หน้าผู้ดูแลแบบระบบหลังบ้าน ===== */
-body.admin{background:#F3F8FC}
-.admin-side{position:fixed;inset:0 auto 0 0;width:240px;display:flex;flex-direction:column;gap:16px;padding:18px 12px;background:linear-gradient(180deg,#07528F,#063A66);color:#fff;z-index:20;overflow-y:auto}
+.admin-side{position:fixed;inset:0 auto 0 0;width:240px;display:flex;flex-direction:column;gap:16px;padding:18px 12px;z-index:20;overflow-y:auto}
 .admin-brand{display:flex;flex-direction:column;align-items:flex-start;gap:10px;font-weight:700;padding:0 6px 14px;border-bottom:1px solid rgba(255,255,255,.2)}
 .admin-brand .navbar-logo{padding:4px 8px}
 .admin-menu{gap:4px}
-.admin-menu .nav-link{width:100%;text-align:left;color:#D6ECFA;padding:11px 14px}
-.admin-menu .nav-link:hover{background:rgba(255,255,255,.12);color:#fff}
-.admin-menu .nav-link.active{background:#fff;color:#07528F}
-.admin-logout{margin-top:auto;border:1px solid rgba(255,255,255,.5);color:#fff}
+.admin-menu .nav-link{width:100%;text-align:left;padding:11px 14px}
+.admin-logout{margin-top:auto}
 .admin-logout:hover{background:#fff;color:#07528F}
 .admin-main{margin-left:240px;position:relative;z-index:1;min-width:0}
 .admin-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--sky-2)}
 .admin-top h1{font-size:1.25rem;margin:0}
 .admin-content{padding:24px}
 .admin .stat-tile{position:relative;height:100%;border:1px solid var(--sky-2);border-top:4px solid var(--primary-blue);padding:16px 18px}
-.admin .kpi-icon{position:absolute;top:14px;right:14px;font-size:1.5rem;color:var(--sky-3)}
+.admin .kpi-icon{position:absolute;top:14px;right:14px;font-size:1.5rem}
 .admin .table{font-size:.92rem}
 .admin .table thead th{background:var(--primary-light)}
 @media(max-width:991.98px){
   .admin-side{position:static;width:auto;gap:10px}
   .admin-brand{flex-direction:row;align-items:center}
-  .admin-menu{flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto}
-  .admin-menu .nav-link{width:auto;white-space:nowrap}
   .admin-logout{margin:0}
   .admin-main{margin-left:0}
   .admin-content,.admin-top{padding:14px}
 }
-
-/* ===== ล็อกขนาดสมุดให้เท่ากันทุกหน้า ===== */
 .stampbook-page-header{height:34px;white-space:nowrap;overflow:hidden}
 .stampbook-grid,.stampbook-grid.is-cover{width:100%;max-width:470px;aspect-ratio:1;margin:0 auto;min-height:0}
 .stampbook-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
 .stampbook-grid .postage-stamp,.stampbook-grid .postage-stamp-empty{width:100%;height:100%;max-width:none;min-width:0;min-height:0;aspect-ratio:auto}
-.stampbook-grid.is-cover{overflow:hidden}
-@media(max-width:360px){.is-cover .stampbook-cover-icon{font-size:2rem}.stampbook-grid.is-cover{gap:4px}}
 
-/* ===== เปิดพลิกแบบสมุด + รองรับทุกขนาดจอ ===== */
+@media(max-width:360px){
+  .is-cover .stampbook-cover-icon{font-size:2rem}
+  .stampbook-grid.is-cover{gap:4px}
+}
 .stampbook{width:100%;max-width:1080px;margin-inline:auto}
 .stampbook-spread{perspective:2200px;transform-style:flat;box-shadow:0 2px 0 #fff,0 4px 0 #B8D6EA,0 6px 0 #fff,0 8px 0 #B8D6EA,0 14px 22px rgba(7,82,143,.25);margin-bottom:8px}
 .stampbook-spread.is-turning{overflow:visible}
@@ -1228,6 +311,97 @@ body.admin{background:#F3F8FC}
 @media(orientation:landscape) and (max-height:520px){
   .stampbook-grid,.stampbook-grid.is-cover{max-width:68vh}
 }
-
 .grant-names{display:flex;flex-wrap:wrap;gap:4px;max-height:120px;overflow:auto;margin-top:4px}
 .grant-names span{background:var(--primary-light);padding:2px 8px;border-radius:4px}
+:root{--primary-blue:#1C6FB0;--primary-dark:#175A8F;--accent:#3B9AE8;--primary-light:#D9EEFF;--sky-1:#F4F9FF;--sky-2:#E3EDF7;--sky-3:#BBD9F2;--gray-800:#243B53;--gray-700:#243B53;--gray-400:#52667A;--radius-lg:20px;--radius-md:16px;--radius-sm:12px;--shadow-soft:0 4px 18px rgba(36,59,83,.07);--shadow-medium:0 8px 24px rgba(36,59,83,.11);--shadow-deep:var(--shadow-medium)}
+html{scroll-behavior:smooth;scroll-padding:12px}
+body,body.admin{background:#F4F9FF;line-height:1.6}
+main,#pageContent{animation:fadeIn .25s ease}
+.navbar-magic::after,.passport-header::after,.stamp-login-info::before{display:none}
+.btn{min-height:44px;min-width:44px;border-radius:12px}
+.btn-sm,.btn-sm.btn-magic-gold,.btn-sm.btn-purple{min-height:44px}
+.btn:active{transform:scale(.97)}
+.btn-magic-gold,.btn-purple{border-radius:12px}
+.btn-secondary{background:#D9EEFF;border-color:#D9EEFF;color:#243B53}
+.btn-secondary:hover{background:#BBD9F2;border-color:#BBD9F2;color:#243B53}
+.form-control,.form-select,.form-control-magic{min-height:44px;border:1px solid var(--sky-2);border-radius:12px}
+.form-control:focus,.form-select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,154,232,.3)}
+:focus-visible{outline:3px solid var(--primary-blue);outline-offset:2px}
+.card-magic,.reward-card,.stat-tile,.modal-content{border-radius:16px}
+.stamp-login-shell{border-radius:20px}
+.passport-header,.stamp-login-info{background:linear-gradient(135deg,#D9EEFF,#F4F9FF);color:#243B53}
+.passport-header h2,.stamp-login-info h1,.stamp-login-info .lead-text,.how-it-works .step-text,.how-it-works .step-text strong,.passport-header .text-muted-light{color:#243B53}
+.stamp-login-info .eyebrow{color:var(--primary-blue);text-transform:none;letter-spacing:0;font-size:.95rem}
+.how-it-works .step-num{background:#fff;color:var(--primary-blue)}
+#stampCount{font-size:3.5rem}
+.stampbook{background:#D9EEFF}
+.stampbook-grid.is-cover{background:linear-gradient(160deg,#D9EEFF,#BBD9F2);border:4px double #fff}
+.is-cover .stampbook-cover-title,.is-cover .stampbook-cover-name,.is-cover .stampbook-cover-hint{color:#243B53}
+.is-cover .stampbook-cover-icon{color:var(--primary-dark)}
+.stamp-log{list-style:none;margin:0;padding:4px 20px;max-height:320px;overflow:auto}
+.stamp-log li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--sky-2)}
+.stamp-log small{display:block;color:var(--gray-400)}
+.admin-side{background:#fff;color:#243B53;border-right:1px solid var(--sky-2)}
+.admin-brand{border-color:var(--sky-2)}
+.admin-menu .nav-link{color:#243B53;min-height:44px}
+.admin-menu .nav-link:hover{background:#F4F9FF;color:var(--primary-dark)}
+.admin-menu .nav-link.active{background:#D9EEFF;color:var(--primary-dark)}
+.admin-logout,#menuBtn{border:1px solid var(--sky-3);color:#243B53}
+#menuBtn{display:none}
+.admin .kpi-icon{color:var(--accent)}
+.table-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.table-tools>*{flex:1 1 180px;width:auto}
+.table-pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:8px}
+.table-pager[hidden],tr[hidden]{display:none!important}
+#toasts{position:fixed;top:12px;right:12px;left:12px;z-index:2100;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.ui-toast{pointer-events:auto;display:flex;align-items:center;gap:12px;max-width:380px;background:#fff;border-left:5px solid var(--danger);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow-medium)}
+.ui-toast.success{border-color:var(--success)}
+.ui-toast.warning,.ui-toast.info{border-color:var(--accent)}
+.is-loading #pageContent{pointer-events:none}
+.is-loading #empName,.is-loading .stat-value,.is-loading #rewardsGrid>div,.is-loading #redemptionHistoryList td{color:transparent;background:#E3EDF7;border-radius:8px;min-height:32px;animation:pulse 1.2s ease-in-out infinite alternate}
+.bottom-nav{display:none}
+@media(max-width:767.98px){
+  .bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;z-index:100;background:#fff;border-top:1px solid var(--sky-2);padding-bottom:env(safe-area-inset-bottom)}
+  .bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;font-size:.75rem;color:#243B53;text-decoration:none}
+  .app-shell{padding-bottom:90px}
+  table.cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
+  table.cards tr{border:1px solid var(--sky-2);border-radius:12px;margin-bottom:10px;padding:6px 10px}
+  table.cards td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0;overflow-wrap:anywhere}
+  table.cards td[data-label]::before{content:attr(data-label);color:var(--gray-400);text-align:left;flex:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@keyframes bookOpen{0% { transform: rotateY(-30deg) scale(0.96); opacity: 0; }
+  100% { transform: rotateY(0deg) scale(1); opacity: 1; }}
+@keyframes spinMagic{to { transform: rotate(360deg); }}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes pulse{to{opacity:.5}}
+.navbar-magic .navbar-brand{white-space:normal;min-width:0;flex:1;line-height:1.3;margin-right:8px}
+.passport-header .flex-grow-1{min-width:0;overflow-wrap:anywhere}
+.level-badge{max-width:100%}
+.reward-card .reward-body{display:flex;flex-direction:column}
+.role-toggle{display:flex;width:100%}
+.role-toggle .btn{flex:1;min-width:0;padding-inline:8px}
+.stamp-login-shell{flex-direction:column;max-width:480px}
+.stamp-login-info,.stamp-login-form-panel{flex:auto;min-width:0}
+.stamp-login-form-panel{order:-1}
+@media(min-width:768px){
+  .stamp-login-shell{flex-direction:row;max-width:900px}
+  .stamp-login-info,.stamp-login-form-panel{flex:1 1 0}
+  .stamp-login-form-panel{order:0}
+}
+@media(max-width:991.98px){
+  #menuBtn{display:block}
+  .admin-menu,.admin-logout{display:none}
+  .admin-side.open .admin-menu{display:flex}
+  .admin-side.open .admin-logout{display:block}
+}
+@media(max-width:767.98px){
+  .app-shell{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  #toasts{top:calc(12px + env(safe-area-inset-top))}
+  table.cards td{flex-wrap:wrap;justify-content:flex-end}
+  table.cards td[data-label]::before{margin-right:auto}
+}
+@media(max-width:399.98px){.postage-stamp-date{display:none}.postage-stamp-inner{padding:2px}}
