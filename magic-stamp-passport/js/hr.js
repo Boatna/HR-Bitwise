@@ -1,6 +1,6 @@
 let hrSession;
 let rewardsManageCache = [];
-let grantEmployeePreviewData = null;
+let employeeList = [];
 
 const REWARD_IMAGE_FOLDER = 'images/rewards/';
 const PLACEHOLDER_IMG = REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
@@ -38,30 +38,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
   document.getElementById('saveRewardBtn').addEventListener('click', saveReward);
   document.getElementById('rewardImageField').addEventListener('input', updateRewardImagePreview);
-  document.getElementById('grantAmount').addEventListener('input', renderGrantPreview);
-
-  let debounce;
-  document.getElementById('grantEmployeeId').addEventListener('input', (e) => {
-    clearTimeout(debounce);
-    const val = e.target.value.trim();
-    const preview = document.getElementById('grantEmployeePreview');
-    grantEmployeePreviewData = null;
-    if (!val) { preview.textContent = ''; return; }
-    preview.innerHTML = `<span class="text-muted-light"><i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจสอบ...</span>`;
-    debounce = setTimeout(async () => {
-      try {
-        const emp = await API.getEmployee(val);
-        // กันผลลัพธ์เก่าทับผลลัพธ์ใหม่ (ผู้ใช้พิมพ์ต่อระหว่างรอ)
-        if (document.getElementById('grantEmployeeId').value.trim() !== val) return;
-        grantEmployeePreviewData = emp;
-        renderGrantPreview();
-      } catch (err) {
-        if (document.getElementById('grantEmployeeId').value.trim() !== val) return;
-        grantEmployeePreviewData = null;
-        preview.innerHTML = `<span class="text-danger"><i class="fa-solid fa-circle-xmark"></i> ไม่พบพนักงาน</span>`;
-      }
-    }, 450);
-  });
+  document.getElementById('grantIds').addEventListener('input', renderGrantPreview);
+  document.getElementById('rewardFileField').addEventListener('change', uploadRewardImage);
+  document.getElementById('addDeptBtn').addEventListener('click', addDepartment);
 
   const field = document.getElementById('sparkleField');
   for (let i = 0; i < 20; i++) {
@@ -73,9 +52,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     field.appendChild(s);
   }
 
-  showLoading('กำลังเปิดห้องควบคุมเวทมนตร์...');
+  showLoading('กำลังโหลดข้อมูลผู้ดูแล...');
   try {
-    await Promise.all([loadHrDashboard(), loadRewardsManage(), loadRedemptions()]);
+    await Promise.all([loadHrDashboard(), loadRewardsManage(), loadRedemptions(), loadEmployeeList()]);
   } catch (err) {
     alert(err.message);
   } finally {
@@ -83,27 +62,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+function parseIds() {
+  return [...new Set(document.getElementById('grantIds').value.split(/[\s,;]+/).filter(Boolean))];
+}
+
+async function loadEmployeeList() {
+  employeeList = await API.getEmployeeList();
+  const depts = [...new Set(employeeList.map(e => e.Department).filter(Boolean))].sort();
+  document.getElementById('grantDept').innerHTML = '<option value="">เลือกแผนก</option>' +
+    depts.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  renderGrantPreview();
+}
+
+function addDepartment() {
+  const dept = document.getElementById('grantDept').value;
+  if (!dept) return;
+  const ids = new Set(parseIds());
+  employeeList.filter(e => String(e.Department) === dept).forEach(e => ids.add(e.EmployeeID));
+  document.getElementById('grantIds').value = [...ids].join('\n');
+  renderGrantPreview();
+}
+
 function renderGrantPreview() {
-  const preview = document.getElementById('grantEmployeePreview');
-  if (!grantEmployeePreviewData) return;
-
-  const emp = grantEmployeePreviewData;
-  const amountRaw = document.getElementById('grantAmount').value;
-  const amount = Number(amountRaw);
-  const hasValidAmount = amountRaw !== '' && !isNaN(amount) && amount > 0;
-  const current = Number(emp.TotalStamps) || 0;
-
-  if (hasValidAmount) {
-    const newTotal = current + amount;
-    preview.innerHTML = `
-      <span class="text-success">
-        <i class="fa-solid fa-circle-check"></i> ${escapeHtml(emp.FullName)} — ${escapeHtml(emp.Department)}
-      </span><br>
-      <span class="text-muted-light">แสตมป์ปัจจุบัน: <strong>${current}</strong> ➜ หลังบันทึก: <strong class="text-success">${newTotal}</strong> (+${amount})</span>
-    `;
-  } else {
-    preview.innerHTML = `<span class="text-success"><i class="fa-solid fa-circle-check"></i> ${escapeHtml(emp.FullName)} — ${escapeHtml(emp.Department)} (แสตมป์ปัจจุบัน: ${current})</span>`;
-  }
+  const box = document.getElementById('grantPreview');
+  const ids = parseIds();
+  if (!ids.length || !employeeList.length) { box.innerHTML = ''; return; }
+  const byId = new Map(employeeList.map(e => [e.EmployeeID, e]));
+  const missing = ids.filter(id => !byId.has(id));
+  const found = ids.filter(id => byId.has(id));
+  box.innerHTML = `<div class="fw-bold text-success">พบ ${found.length} คน</div>` +
+    (missing.length ? `<div class="text-danger">ไม่พบ: ${escapeHtml(missing.join(', '))}</div>` : '') +
+    `<div class="grant-names">${found.map(id => `<span>${escapeHtml(byId.get(id).FullName)}</span>`).join('')}</div>`;
 }
 
 async function switchTab(tab) {
@@ -111,6 +100,8 @@ async function switchTab(tab) {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('d-none'));
   document.getElementById('tab-' + tab).classList.remove('d-none');
   try {
+    if (tab === 'history') await loadGrants();
+    if (tab === 'grant') await loadEmployeeList();
     if (tab === 'analytics') await loadHrDashboard();
     if (tab === 'redemptions') await loadRedemptions();
     if (tab === 'rewards') await loadRewardsManage();
@@ -122,34 +113,60 @@ async function switchTab(tab) {
 async function submitGrantStamp(e) {
   e.preventDefault();
   const payload = {
-    employeeId: document.getElementById('grantEmployeeId').value.trim(),
+    employeeIds: parseIds(),
     activityName: document.getElementById('grantActivity').value.trim(),
     stampAmount: Number(document.getElementById('grantAmount').value),
     remark: document.getElementById('grantRemark').value.trim()
-    // ผู้ให้แสตมป์: เซิร์ฟเวอร์ดึงจาก token เอง
   };
+  if (!payload.employeeIds.length) return showAlert('grantAlertBox', 'กรุณาระบุรหัสพนักงาน');
+  if (!confirm(`ให้ ${payload.stampAmount} แสตมป์ แก่พนักงาน ${payload.employeeIds.length} คน ใช่หรือไม่?`)) return;
 
-  if (!Number.isInteger(payload.stampAmount) || payload.stampAmount <= 0) {
-    showAlert('grantAlertBox', 'จำนวนแสตมป์ต้องเป็นจำนวนเต็มที่มากกว่า 0', 'danger');
-    return;
-  }
-
-  const submitBtn = document.querySelector('#grantStampForm button[type="submit"]');
-  if (submitBtn) submitBtn.disabled = true;
-  showLoading('กำลังประทับตราเวทมนตร์...');
+  const btn = document.querySelector('#grantStampForm button[type="submit"]');
+  btn.disabled = true;
+  showLoading('กำลังบันทึกแสตมป์...');
   try {
-    await API.addStamp(payload);
-    hideLoading();
-    showAlert('grantAlertBox', `มอบแสตมป์ ${payload.stampAmount} ดวง ให้พนักงาน ${payload.employeeId} สำเร็จ!`, 'success');
+    const result = await API.addStampBulk(payload);
+    showAlert('grantAlertBox', `ให้แสตมป์สำเร็จ ${result.count} คน`, 'success');
     document.getElementById('grantStampForm').reset();
-    document.getElementById('grantEmployeePreview').textContent = '';
-    grantEmployeePreviewData = null;
+    renderGrantPreview();
     loadHrDashboard().catch(err => console.error(err));
   } catch (err) {
-    hideLoading();
-    showAlert('grantAlertBox', err.message, 'danger');
+    showAlert('grantAlertBox', err.message);
   } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    hideLoading();
+    btn.disabled = false;
+  }
+}
+
+let grantCache = [];
+
+async function loadGrants() {
+  grantCache = await API.getGrants();
+  document.getElementById('grantsBody').innerHTML = grantCache.map((g, i) => `
+    <tr class="${g.CancelledBy ? 'table-secondary' : ''}">
+      <td>${escapeHtml(g.DateTime)}</td>
+      <td>${escapeHtml(g.EmployeeName)} <span class="small text-muted">(${escapeHtml(g.EmployeeID)})</span></td>
+      <td>${escapeHtml(g.ActivityName)}</td>
+      <td>${g.StampAmount}</td>
+      <td>${escapeHtml(g.GrantedBy)}</td>
+      <td>${g.CancelledBy
+        ? `<span class="small">ยกเลิกโดย ${escapeHtml(g.CancelledBy)}: ${escapeHtml(g.CancelReason)}</span>`
+        : `<button class="btn btn-sm btn-outline-danger" onclick="cancelGrant(${i})">ยกเลิก</button>`}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr>';
+}
+
+async function cancelGrant(i) {
+  const g = grantCache[i];
+  const reason = (prompt(`เหตุผลที่ยกเลิก ${g.StampAmount} แสตมป์ ของ ${g.EmployeeName}`) || '').trim();
+  if (!reason) return;
+  showLoading('กำลังยกเลิกแสตมป์...');
+  try {
+    await API.cancelGrant(g.Row, g.Key, reason);
+    await Promise.all([loadGrants(), loadHrDashboard()]);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    hideLoading();
   }
 }
 
@@ -197,20 +214,25 @@ async function loadRewardsManage() {
              style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--sky-1);padding:3px;"
              onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'">
       </td>
-      <td>${escapeHtml(r.RewardName)}</td>
+      <td>${escapeHtml(r.RewardName)}<div class="small text-muted">${r.StartDate || r.EndDate ? escapeHtml((r.StartDate || 'ไม่กำหนด') + ' ถึง ' + (r.EndDate || 'ไม่กำหนด')) : ''}</div></td>
       <td>${r.RequiredStamps}</td>
       <td>${r.RemainingQuantity}</td>
       <td>${r.RedemptionCode ? `<code>${escapeHtml(r.RedemptionCode)}</code>` : '<span class="text-muted-light">—</span>'}</td>
       <td><span class="badge ${r.Status === 'Active' ? 'badge-status-active' : 'badge-status-rejected'}">${r.Status === 'Active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</span></td>
       <td>
-        <button class="btn btn-sm btn-purple" onclick="openRewardEditor('${rid}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn btn-sm btn-purple" title="แก้ไข" onclick="openRewardEditor('${rid}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn btn-sm btn-outline-primary" title="คัดลอก" onclick="openRewardEditor('${rid}', true)"><i class="fa-solid fa-copy"></i></button>
         <button class="btn btn-sm btn-outline-danger" onclick="toggleRewardStatus('${rid}')"><i class="fa-solid fa-power-off"></i></button>
       </td>
     </tr>`;
   }).join('');
 }
 
-function openRewardEditor(rewardId) {
+let editorSeq = 0;
+
+function openRewardEditor(rewardId, isCopy) {
+  editorSeq++;
+  document.getElementById('saveRewardBtn').disabled = false;
   const isEdit = !!rewardId;
   document.getElementById('rewardModalTitle').textContent = isEdit ? 'แก้ไขรางวัล' : 'เพิ่มรางวัลใหม่';
   document.getElementById('rewardForm').reset();
@@ -225,8 +247,18 @@ function openRewardEditor(rewardId) {
       document.getElementById('rewardCodeField').value = r.RedemptionCode || '';
       document.getElementById('rewardImageField').value = r.RewardImage || '';
       document.getElementById('rewardStatusField').value = r.Status;
+      document.getElementById('rewardStartField').value = r.StartDate || '';
+      document.getElementById('rewardEndField').value = r.EndDate || '';
+      if (isCopy) {
+        // รายการใหม่: ไม่คัดลอกรหัสของแลกและช่วงเวลา
+        document.getElementById('rewardModalTitle').textContent = 'คัดลอกรางวัล';
+        ['rewardIdField', 'rewardCodeField', 'rewardStartField', 'rewardEndField']
+          .forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('rewardStatusField').value = 'Active';
+      }
     }
   }
+  document.getElementById('uploadStatus').textContent = '';
   updateRewardImagePreview();
   bootstrap.Modal.getOrCreateInstance(document.getElementById('rewardModal')).show();
 }
@@ -244,13 +276,16 @@ async function saveReward() {
   const rewardId = document.getElementById('rewardIdField').value;
   const payload = {
     rewardId: rewardId || null,
+    originalQuantity: (rewardsManageCache.find(x => String(x.RewardID) === rewardId) || {}).RemainingQuantity ?? '',
     rewardName: document.getElementById('rewardNameField').value.trim(),
     description: document.getElementById('rewardDescField').value.trim(),
     requiredStamps: Number(document.getElementById('rewardStampsField').value),
     remainingQuantity: Number(document.getElementById('rewardQtyField').value),
     redemptionCode: document.getElementById('rewardCodeField').value.trim(),
     rewardImage: document.getElementById('rewardImageField').value.trim(),
-    status: document.getElementById('rewardStatusField').value
+    status: document.getElementById('rewardStatusField').value,
+    startDate: document.getElementById('rewardStartField').value,
+    endDate: document.getElementById('rewardEndField').value
   };
 
   if (!payload.rewardName) { alert('กรุณาระบุชื่อรางวัล'); return; }
@@ -346,4 +381,35 @@ async function loadHrDashboard() {
   document.getElementById('monthlySummaryBody').innerHTML = (stats.monthlySummary || [])
     .map(m => `<tr><td>${escapeHtml(m.month)}</td><td>${m.stamps}</td><td>${m.activities}</td></tr>`).join('')
     || '<tr><td colspan="3" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr>';
+}
+
+// ย่อรูปในเครื่องก่อนส่ง เพื่อให้อัปโหลดและโหลดหน้าเร็ว
+async function uploadRewardImage(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const seq = editorSeq;
+  const saveBtn = document.getElementById('saveRewardBtn');
+  const status = document.getElementById('uploadStatus');
+  saveBtn.disabled = true;
+  status.textContent = 'กำลังอัปโหลด...';
+  try {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const result = await API.uploadImage(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    if (seq !== editorSeq) return;
+    document.getElementById('rewardImageField').value = result.url;
+    updateRewardImagePreview();
+    status.textContent = 'อัปโหลดแล้ว กด "บันทึกรางวัล" เพื่อใช้รูปนี้';
+  } catch (err) {
+    if (seq === editorSeq) status.textContent = 'อัปโหลดไม่สำเร็จ: ' + err.message;
+  } finally {
+    if (seq === editorSeq) saveBtn.disabled = false;
+  }
 }

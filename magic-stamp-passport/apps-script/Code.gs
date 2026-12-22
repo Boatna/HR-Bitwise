@@ -26,7 +26,7 @@ const LEVELS = [
 const MANAGER_ACTIONS = [
   'addStamp', 'getAllRedemptions', 'approveRedemption', 'createReward',
   'updateReward', 'disableReward', 'getHrDashboard', 'searchEmployees',
-  'getRewardsAdmin'
+  'getRewardsAdmin', 'addStampBulk', 'getGrants', 'cancelGrant', 'getEmployeeList', 'uploadImage'
 ];
 
 function doPost(e) {
@@ -56,6 +56,7 @@ function handleRequest(e) {
 
     const handlers = {
       getEmployee: () => getEmployee(params),
+      employeeLogin: () => employeeLogin(params),
       getStampHistory: () => getStampHistory(params),
       getRewards: () => getRewards(),
       redeemReward: () => redeemReward(params),
@@ -64,6 +65,11 @@ function handleRequest(e) {
       authenticateManager: () => authenticateManager(params),
       logoutManager: () => logoutManager(params),
       // ---- manager only ----
+      addStampBulk: () => addStampBulk(params, manager),
+      getGrants: () => getGrants(),
+      cancelGrant: () => cancelGrant(params, manager),
+      getEmployeeList: () => getEmployeeList(),
+      uploadImage: () => uploadImage(params),
       addStamp: () => addStamp(params, manager),
       getHrDashboard: () => getHrDashboard(),
       approveRedemption: () => approveRedemption(params, manager),
@@ -154,9 +160,49 @@ function authenticateManager(params) {
   };
 }
 
+function employeeLogin(params) {
+  const id = normalizeId(params.employeeId);
+  const pin = String(params.pin || '').trim();
+  const profile = getEmployee({ employeeId: id });
+  const row = sheetToObjects(SHEET_EMPLOYEE).find(e => normalizeId(e['รหัสพนักงาน']) === id);
+  const raw = row['PIN'];
+  const saved = String(raw === undefined ? '' : raw).trim();
+  if (!saved) return profile; // ยังไม่ตั้ง PIN: ดูได้อย่างเดียว
+
+  const cache = CacheService.getScriptCache();
+  const failKey = 'emppin_' + id;
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= MAX_PIN_FAILS) throw new Error('ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาที');
+  if (!pin) throw new Error('กรุณาใส่ PIN');
+  const ok = typeof raw === 'number' ? /^\d+$/.test(pin) && Number(pin) === raw : pin === saved;
+  if (!ok) {
+    cache.put(failKey, String(fails + 1), PIN_LOCK_SEC);
+    throw new Error('PIN ไม่ถูกต้อง');
+  }
+  cache.remove(failKey);
+  profile.Token = Utilities.getUuid();
+  cache.put('emp_' + profile.Token, id, TOKEN_TTL_SEC);
+  return profile;
+}
+
+function isOwner(params, employeeId) {
+  const token = String(params.token || '').trim();
+  return !!token && CacheService.getScriptCache().get('emp_' + token) === employeeId;
+}
+
+// กันข้อความที่ขึ้นต้นด้วย = + - @ ถูกชีตตีความเป็นสูตร
+function safeText(v) {
+  return /^[=+\-@]/.test(v) ? "'" + v : v;
+}
+
+// คงเลข 0 นำหน้าของรหัสพนักงานเมื่อบันทึกลงชีต
+function idCell(id) {
+  return /^0\d+$/.test(id) ? "'" + id : id;
+}
+
 function logoutManager(params) {
   const token = String(params.token || '').trim();
-  if (token) CacheService.getScriptCache().remove(TOKEN_PREFIX + token);
+  if (token) CacheService.getScriptCache().removeAll([TOKEN_PREFIX + token, 'emp_' + token]);
   return { message: 'ออกจากระบบแล้ว' };
 }
 
@@ -273,7 +319,7 @@ function isSystemRow(d) {
 }
 
 function getStampTotalsMap() {
-  const data = sheetToObjects(SHEET_DATA);
+  const data = readData();
   const totals = {};
   data.forEach(d => {
     const id = normalizeId(d['รหัสพนักงาน']);
@@ -341,7 +387,7 @@ function searchEmployees(params) {
 function getStampHistory(params) {
   const employeeId = normalizeId(params.employeeId);
   if (!employeeId) throw new Error('กรุณาระบุรหัสพนักงาน');
-  const data = sheetToObjects(SHEET_DATA);
+  const data = readData();
   return data
     .filter(d => normalizeId(d['รหัสพนักงาน']) === employeeId)
     .sort((a, b) => new Date(b['Timestamp']) - new Date(a['Timestamp']))
@@ -382,14 +428,14 @@ function addStamp(params, manager) {
     const row = headers.map(h => {
       switch (h) {
         case 'Timestamp': return new Date();
-        case 'รหัสพนักงาน': return employeeId;
+        case 'รหัสพนักงาน': return idCell(employeeId);
         case 'ชื่อ-นามสกุล': return emp['ชื่อ-นามสกุล'] || '';
         case 'แผนก': return emp['แผนก'] || '';
-        case 'กิจกรรม': return activityName;
+        case 'กิจกรรม': return safeText(activityName);
         case 'จำนวนแสตมป์': return stampAmount;
         case 'ผู้ให้แสตมป์': return grantedByName;
         case 'รหัสผู้ให้': return grantedById;
-        case 'หมายเหตุ': return remark;
+        case 'หมายเหตุ': return safeText(remark);
         default: return '';
       }
     });
@@ -411,7 +457,9 @@ function readRewards(includeCode) {
       RequiredStamps: Number(r['แสตมป์ที่ใช้แลก']) || 0,
       RemainingQuantity: Number(r['จำนวนคงเหลือ']) || 0,
       Status: r['สถานะ'] || 'Active',
-      RewardImage: r['รูปภาพ'] || ''
+      RewardImage: r['รูปภาพ'] || '',
+      StartDate: dayText(r['วันเริ่ม']),
+      EndDate: dayText(r['วันหมดเขต'])
     };
     if (includeCode) {
       o.RedemptionCode = String(r['รหัสของรางวัล'] || r['RedemptionCode'] || '');
@@ -421,10 +469,14 @@ function readRewards(includeCode) {
 }
 
 function getRewards() {
-  return readRewards(false);
+  return readRewards(false).filter(inPeriod);
 }
 
 function validateRewardParams(p) {
+  [p.startDate, p.endDate].forEach(d => {
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('รูปแบบวันที่ไม่ถูกต้อง');
+  });
+  if (p.startDate && p.endDate && p.startDate > p.endDate) throw new Error('วันหมดเขตต้องไม่ก่อนวันเริ่ม');
   if (!p.rewardName) throw new Error('กรุณาระบุชื่อรางวัล');
   if (!(p.requiredStamps > 0) || Math.floor(p.requiredStamps) !== p.requiredStamps) {
     throw new Error('จำนวนแสตมป์ที่ใช้แลกต้องเป็นจำนวนเต็มที่มากกว่า 0');
@@ -445,7 +497,9 @@ function readRewardParams(params) {
     status: params.status || 'Active',
     rewardImage: String(params.rewardImage || '').trim(),
     description: String(params.description || '').trim(),
-    redemptionCode: String(params.redemptionCode || '').trim()
+    redemptionCode: String(params.redemptionCode || '').trim(),
+    startDate: String(params.startDate || ''),
+    endDate: String(params.endDate || '')
   };
 }
 
@@ -457,6 +511,8 @@ function createReward(params) {
     const sheet = getSheet(SHEET_REWARDS);
     ensureColumnExists(SHEET_REWARDS, 'คำอธิบาย');
     ensureColumnExists(SHEET_REWARDS, 'รหัสของรางวัล');
+    ensureColumnExists(SHEET_REWARDS, 'วันเริ่ม');
+    ensureColumnExists(SHEET_REWARDS, 'วันหมดเขต');
     const headers = getHeaders(SHEET_REWARDS);
     const newId = 'R' + new Date().getTime();
 
@@ -468,6 +524,8 @@ function createReward(params) {
         case 'จำนวนคงเหลือ': return p.remainingQuantity;
         case 'สถานะ': return p.status;
         case 'รูปภาพ': return p.rewardImage;
+        case 'วันเริ่ม': return p.startDate ? "'" + p.startDate : '';
+        case 'วันหมดเขต': return p.endDate ? "'" + p.endDate : '';
         case 'Description':
         case 'คำอธิบาย': return p.description;
         case 'RedemptionCode':
@@ -494,6 +552,8 @@ function updateReward(params) {
     const sheet = getSheet(SHEET_REWARDS);
     ensureColumnExists(SHEET_REWARDS, 'คำอธิบาย');
     ensureColumnExists(SHEET_REWARDS, 'รหัสของรางวัล');
+    ensureColumnExists(SHEET_REWARDS, 'วันเริ่ม');
+    ensureColumnExists(SHEET_REWARDS, 'วันหมดเขต');
     const headers = getHeaders(SHEET_REWARDS);
 
     headers.forEach((h, idx) => {
@@ -502,9 +562,14 @@ function updateReward(params) {
       switch (h) {
         case 'ชื่อของรางวัล': value = p.rewardName; break;
         case 'แสตมป์ที่ใช้แลก': value = p.requiredStamps; break;
-        case 'จำนวนคงเหลือ': value = p.remainingQuantity; break;
+        case 'จำนวนคงเหลือ':
+          // HR ไม่ได้แก้จำนวน: ไม่เขียนทับสต็อกล่าสุด
+          if (p.remainingQuantity === Number(params.originalQuantity === '' ? NaN : params.originalQuantity)) return;
+          value = p.remainingQuantity; break;
         case 'สถานะ': value = p.status; break;
         case 'รูปภาพ': value = p.rewardImage; break;
+        case 'วันเริ่ม': value = p.startDate ? "'" + p.startDate : ''; break;
+        case 'วันหมดเขต': value = p.endDate ? "'" + p.endDate : ''; break;
         case 'Description':
         case 'คำอธิบาย': value = p.description; break;
         case 'RedemptionCode':
@@ -547,12 +612,15 @@ function redeemReward(params) {
   if (!employeeId) throw new Error('กรุณาระบุรหัสพนักงาน');
   if (!rewardId) throw new Error('กรุณาระบุรางวัลที่ต้องการแลก');
 
+  if (!isOwner(params, employeeId)) throw new Error('ต้องเข้าสู่ระบบด้วย PIN ก่อนแลกรางวัล (ติดต่อ HR หากยังไม่มี PIN)');
+
   return withLock(() => {
     const emp = getEmployee({ employeeId });
-    const reward = getRewards().find(r => r.RewardID === rewardId);
+    const reward = readRewards(false).find(r => r.RewardID === rewardId);
 
     if (!reward) throw new Error('ไม่พบรางวัลนี้');
     if (reward.Status !== 'Active') throw new Error('รางวัลนี้ปิดใช้งานแล้ว');
+    if (!inPeriod(reward)) throw new Error('รางวัลนี้ยังไม่เริ่มหรือหมดเขตแล้ว');
     if (reward.RemainingQuantity <= 0) throw new Error('รางวัลนี้หมดแล้ว');
     if (emp.TotalStamps < reward.RequiredStamps) {
       throw new Error('แสตมป์สะสมไม่เพียงพอ (ต้องการ ' + reward.RequiredStamps + ' มี ' + emp.TotalStamps + ')');
@@ -566,7 +634,7 @@ function redeemReward(params) {
       switch (h) {
         case 'RedemptionID': return redemptionId;
         case 'Timestamp': return new Date();
-        case 'รหัสพนักงาน': return employeeId;
+        case 'รหัสพนักงาน': return idCell(employeeId);
         case 'ชื่อพนักงาน': return emp.FullName;
         case 'RewardID': return rewardId;
         case 'ชื่อของรางวัล': return reward.RewardName;
@@ -582,7 +650,7 @@ function redeemReward(params) {
     getSheet(SHEET_DATA).appendRow(dataHeaders.map(h => {
       switch (h) {
         case 'Timestamp': return new Date();
-        case 'รหัสพนักงาน': return employeeId;
+        case 'รหัสพนักงาน': return idCell(employeeId);
         case 'ชื่อ-นามสกุล': return emp.FullName;
         case 'แผนก': return emp.Department;
         case 'กิจกรรม': return 'แลกรางวัล: ' + reward.RewardName;
@@ -639,7 +707,7 @@ function getRedemptionHistory(params) {
       const approved = String(r.ApprovalStatus).toLowerCase() === 'approved';
       return Object.assign({}, r, {
         RewardImage: rw.RewardImage || '',
-        RedemptionCode: approved ? (rw.RedemptionCode || '') : ''
+        RedemptionCode: approved && isOwner(params, employeeId) ? (rw.RedemptionCode || '') : ''
       });
     });
 }
@@ -682,7 +750,7 @@ function approveRedemption(params, manager) {
       getSheet(SHEET_DATA).appendRow(dataHeaders.map(h => {
         switch (h) {
           case 'Timestamp': return new Date();
-          case 'รหัสพนักงาน': return employeeId;
+          case 'รหัสพนักงาน': return idCell(employeeId);
           case 'ชื่อ-นามสกุล': return redemption['ชื่อพนักงาน'] || '';
           case 'แผนก': return department;
           case 'กิจกรรม': return 'คืนแสตมป์: คำขอแลกรางวัลถูกปฏิเสธ';
@@ -723,7 +791,7 @@ function approveRedemption(params, manager) {
 function getEmployeeDashboard(params) {
   const employeeId = normalizeId(params.employeeId);
   if (!employeeId) throw new Error('กรุณาระบุรหัสพนักงาน');
-  const data = sheetToObjects(SHEET_DATA).filter(d => normalizeId(d['รหัสพนักงาน']) === employeeId);
+  const data = readData().filter(d => normalizeId(d['รหัสพนักงาน']) === employeeId);
 
   const totalStamps = data.reduce((sum, d) => sum + (Number(d['จำนวนแสตมป์']) || 0), 0);
   // นับเฉพาะกิจกรรมจริง (ไม่รวมแถวคืนแสตมป์ของระบบ)
@@ -737,7 +805,7 @@ function getEmployeeDashboard(params) {
 
 function getHrDashboard() {
   const employees = sheetToObjects(SHEET_EMPLOYEE);
-  const data = sheetToObjects(SHEET_DATA);
+  const data = readData();
   const redemptions = mapRedemptions();
   const earnedRows = data.filter(d => (Number(d['จำนวนแสตมป์']) || 0) > 0 && !isSystemRow(d));
   const totalEmployees = employees.length;
@@ -779,4 +847,132 @@ function getHrDashboard() {
     .map(key => ({ month: key, stamps: monthlyMap[key].stamps, activities: monthlyMap[key].activities }));
 
   return { totalEmployees, totalStampsIssued, totalRedemptions, pendingRedemptions, topEmployees, topRewards, monthlySummary };
+}
+
+// แถวที่ถูกยกเลิกยังเก็บในชีต แต่ไม่นำมาคำนวณหรือแสดง
+function readData() {
+  return sheetToObjects(SHEET_DATA).filter(d => !d['ยกเลิกโดย']);
+}
+
+function getEmployeeList() {
+  return sheetToObjects(SHEET_EMPLOYEE).map(e => ({
+    EmployeeID: normalizeId(e['รหัสพนักงาน']),
+    FullName: e['ชื่อ-นามสกุล'] || '',
+    Department: e['แผนก'] || ''
+  }));
+}
+
+function addStampBulk(params, manager) {
+  const ids = Array.from(new Set((params.employeeIds || []).map(normalizeId).filter(String)));
+  const activity = String(params.activityName || '').trim();
+  const amount = Number(params.stampAmount);
+  const remark = String(params.remark || '');
+  if (!ids.length) throw new Error('กรุณาระบุรหัสพนักงาน');
+  if (ids.length > 500) throw new Error('ให้ได้ไม่เกิน 500 คนต่อครั้ง');
+  if (!activity) throw new Error('กรุณาระบุชื่อกิจกรรม');
+  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_STAMP_PER_GRANT) {
+    throw new Error('จำนวนแสตมป์ต้องเป็น 1 ถึง ' + MAX_STAMP_PER_GRANT);
+  }
+
+  return withLock(() => {
+    const byId = {};
+    sheetToObjects(SHEET_EMPLOYEE).forEach(e => { byId[normalizeId(e['รหัสพนักงาน'])] = e; });
+    const missing = ids.filter(id => !byId[id]);
+    if (missing.length) throw new Error('ไม่พบรหัส: ' + missing.join(', ') + ' (ยังไม่ได้บันทึกให้ใคร)');
+
+    const headers = getHeaders(SHEET_DATA);
+    const now = new Date();
+    const rows = ids.map(id => {
+      const values = {
+        'Timestamp': now, 'รหัสพนักงาน': idCell(id),
+        'ชื่อ-นามสกุล': byId[id]['ชื่อ-นามสกุล'] || '', 'แผนก': byId[id]['แผนก'] || '',
+        'กิจกรรม': safeText(activity), 'จำนวนแสตมป์': amount,
+        'ผู้ให้แสตมป์': manager.name, 'รหัสผู้ให้': manager.managerId, 'หมายเหตุ': safeText(remark)
+      };
+      return headers.map(h => h in values ? values[h] : '');
+    });
+    const sheet = getSheet(SHEET_DATA);
+    const start = sheet.getLastRow() + 1;
+    const extra = start + rows.length - 1 - sheet.getMaxRows();
+    if (extra > 0) sheet.insertRowsAfter(sheet.getMaxRows(), extra);
+    sheet.getRange(start, 1, rows.length, headers.length).setValues(rows);
+    return { count: rows.length };
+  });
+}
+
+function grantKey(d) {
+  return [new Date(d['Timestamp']).getTime(), normalizeId(d['รหัสพนักงาน']), d['จำนวนแสตมป์']].join('|');
+}
+
+function getGrants() {
+  return sheetToObjects(SHEET_DATA)
+    .filter(d => Number(d['จำนวนแสตมป์']) > 0 && !isSystemRow(d))
+    .sort((a, b) => new Date(b['Timestamp']) - new Date(a['Timestamp']))
+    .slice(0, 200)
+    .map(d => ({
+      Row: d.__row, Key: grantKey(d),
+      DateTime: formatDate(d['Timestamp']),
+      EmployeeID: normalizeId(d['รหัสพนักงาน']), EmployeeName: d['ชื่อ-นามสกุล'] || '',
+      ActivityName: d['กิจกรรม'] || '', StampAmount: Number(d['จำนวนแสตมป์']),
+      GrantedBy: d['ผู้ให้แสตมป์'] || '',
+      CancelledBy: d['ยกเลิกโดย'] || '', CancelReason: d['เหตุผลยกเลิก'] || ''
+    }));
+}
+
+function cancelGrant(params, manager) {
+  const reason = String(params.reason || '').trim();
+  if (!reason) throw new Error('กรุณาระบุเหตุผลที่ยกเลิก');
+
+  return withLock(() => {
+    const row = sheetToObjects(SHEET_DATA).find(d => d.__row === Number(params.row));
+    if (!row || grantKey(row) !== params.key || isSystemRow(row)) {
+      throw new Error('ข้อมูลเปลี่ยนไปแล้ว กรุณาโหลดประวัติใหม่');
+    }
+    if (row['ยกเลิกโดย']) throw new Error('รายการนี้ถูกยกเลิกแล้ว');
+    if (computeTotalStamps(row['รหัสพนักงาน']) < Number(row['จำนวนแสตมป์'])) {
+      throw new Error('ยกเลิกไม่ได้ เพราะพนักงานใช้แสตมป์ไปแล้ว ให้ปฏิเสธคำขอแลกรางวัลก่อน');
+    }
+    const set = (header, value) =>
+      getSheet(SHEET_DATA).getRange(row.__row, ensureColumnExists(SHEET_DATA, header)).setValue(value);
+    set('เหตุผลยกเลิก', safeText(reason));
+    set('เวลายกเลิก', new Date());
+    set('ยกเลิกโดย', manager.name);
+    return { message: 'ยกเลิกแล้ว' };
+  });
+}
+
+function dayText(v) {
+  if (!v) return '';
+  return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v).trim();
+}
+
+// วันหมดเขตนับรวมทั้งวัน ตามเวลาไทย
+function inPeriod(r) {
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  return (!r.StartDate || r.StartDate <= today) && (!r.EndDate || today <= r.EndDate);
+}
+
+function getUploadFolder() {
+  const name = 'StampPassport-Rewards';
+  const found = DriveApp.getFoldersByName(name);
+  return found.hasNext() ? found.next() : DriveApp.createFolder(name);
+}
+
+// รันฟังก์ชันนี้ 1 ครั้งในตัวแก้ไข Apps Script เพื่ออนุญาตการใช้ Drive
+function authorizeDrive() {
+  getUploadFolder();
+}
+
+function uploadImage(params) {
+  const data = String(params.data || '');
+  if (!data || data.length > 3000000) throw new Error('ไม่มีรูป หรือรูปใหญ่เกินไป');
+  const blob = Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'reward-' + Date.now() + '.jpg');
+  const file = getUploadFolder().createFile(blob);
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {
+    file.setTrashed(true);
+    throw new Error('บัญชีนี้ไม่อนุญาตให้แชร์ไฟล์ด้วยลิงก์ กรุณาติดต่อ IT');
+  }
+  return { url: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w800' };
 }

@@ -93,6 +93,7 @@ function showAlert(containerId, message, type = 'info') {
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   `;
   container.prepend(alertDiv);
+  alertDiv.scrollIntoView({ block: 'center' });
 
   setTimeout(() => {
     alertDiv.remove();
@@ -110,7 +111,7 @@ function updateStackedLayout() {
 }
 
 function isMobileSingle() {
-  return window.innerWidth < 576;
+  return window.innerWidth < 768;
 }
 
 async function loadProfile() {
@@ -144,29 +145,17 @@ async function loadStampHistory() {
   const data = await API.getStampHistory(session.employeeId);
   const chronological = (data || []).slice().reverse();
   let collected = [];
-
+  let used = 0;
+  // เก็บตราที่เคยได้ไว้ครบ ดวงที่ใช้แลกแล้วจะถูกทำเครื่องหมาย "ใช้แล้ว"
   chronological.forEach(item => {
-    const amount = Number(item.StampAmount) || 0;
-
-    if (amount > 0) {
-      const units = Math.floor(amount);
-      for (let i = 0; i < units; i++) {
-        collected.push({
-          ActivityName: item.ActivityName,
-          DateTime: item.DateTime,
-          GrantedBy: item.GrantedBy,
-          Remark: item.Remark,
-          StampAmount: 1
-        });
-      }
-    } else if (amount < 0) {
-      let toRemove = Math.floor(Math.abs(amount));
-      while (toRemove > 0 && collected.length > 0) {
-        collected.shift();
-        toRemove--;
-      }
+    const amount = Math.trunc(Number(item.StampAmount) || 0);
+    if (amount < 0 || String(item.GrantedBy).indexOf('System') === 0) {
+      used -= amount;
+      return;
     }
+    for (let i = 0; i < amount; i++) collected.push({ ...item, StampAmount: 1 });
   });
+  collected.forEach((stamp, i) => { stamp.used = i < used; });
 
   stampHistoryCache = collected.reverse();
 
@@ -203,7 +192,7 @@ function renderRewards() {
     <div class="col-sm-6 col-lg-4">
       <div class="reward-card">
         <div class="reward-image">
-          <img src="${img}" alt="${escapeHtml(name)}"
+          <img src="${escapeHtml(img)}" alt="${escapeHtml(name)}"
                onerror="this.src='${REWARD_IMAGE_FOLDER}reward-placeholder.svg'">
         </div>
         <div class="reward-body">
@@ -211,7 +200,7 @@ function renderRewards() {
           <p class="small text-muted-light flex-grow-1">${escapeHtml(desc)}</p>
           <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="reward-req"><i class="fa-solid fa-stamp"></i> ${cost} แสตมป์</span>
-            <span class="small text-muted-light">เหลือ ${qty} ชิ้น</span>
+            <span class="small text-muted-light">เหลือ ${qty} ชิ้น${r.EndDate ? ' (ถึง ' + escapeHtml(r.EndDate.split('-').reverse().join('/')) + ')' : ''}</span>
           </div>
           <button class="btn btn-magic-gold w-100" onclick="openRedeemModal('${id}')"
             ${!canRedeem ? 'disabled' : ''}>
@@ -253,15 +242,15 @@ function renderRedemptionHistory() {
 
   box.innerHTML = redemptionHistoryCache.map(r => {
     const reward = rewardsCache.find(x => String(x.RewardID) === String(r.RewardID));
-    const imgSrc = resolveRewardImage(reward ? reward.RewardImage : '');
+    const imgSrc = resolveRewardImage(r.RewardImage || (reward ? reward.RewardImage : ''));
     const usedStamps = r.UsedStamps || 0;
     const isApproved = (r.ApprovalStatus || '').toLowerCase() === 'approved';
-    const code = isApproved && reward && reward.RedemptionCode ? reward.RedemptionCode : '';
+    const code = isApproved ? (r.RedemptionCode || '') : '';
 
     return `
     <tr>
       <td>
-        <img src="${imgSrc}" alt="${escapeHtml(r.RewardName || 'reward')}"
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.RewardName || 'reward')}"
              style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--sky-1);padding:3px;"
              onerror="this.src='${REWARD_IMAGE_FOLDER}reward-placeholder.svg'">
       </td>
@@ -363,7 +352,7 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
       ? 'แตะ "แผ่นถัดไป" เพื่อดูแสตมป์ที่สะสมไว้ →'
       : (side === 'left' ? 'พลิกดูแสตมป์ทั้งหมดที่สะสมไว้ →' : '← กลับไปหน้าแรก');
     container.innerHTML = `
-      <i class="fa-solid fa-book-bookmark stampbook-cover-icon"></i>
+      <i class="fa-solid fa-snowflake stampbook-cover-icon"></i>
       <div class="stampbook-cover-title">สมุดสะสมแสตมป์</div>
       <div class="stampbook-cover-name">${escapeHtml(name)}</div>
       <div class="stampbook-cover-count"><i class="fa-solid fa-stamp"></i> ${stamps} แสตมป์สะสม</div>
@@ -376,7 +365,7 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
     headerEl.textContent = 'ปกหลัง';
     container.className = 'stampbook-grid is-cover';
     container.innerHTML = `
-      <i class="fa-solid fa-wand-magic-sparkles stampbook-cover-icon"></i>
+      <i class="fa-solid fa-stamp stampbook-cover-icon"></i>
       <div class="stampbook-cover-title" style="font-size:1rem;">สะสมแสตมป์ต่อไปเรื่อยๆ</div>
       <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมเพิ่มเพื่อเปิดหน้าใหม่ในสมุดของคุณ ✨</div>
     `;
@@ -389,7 +378,7 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
     container.innerHTML = `
       <i class="fa-solid fa-feather-pointed stampbook-cover-icon"></i>
       <div class="stampbook-cover-title" style="font-size:1rem;">ยังไม่มีแสตมป์</div>
-      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมของบริษัทเพื่อเริ่มสะสมแสตมป์เวทมนตร์!</div>
+      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมของบริษัทเพื่อเริ่มสะสมแสตมป์!</div>
     `;
     return;
   }
@@ -411,7 +400,7 @@ function stampCardHtml(item, tone) {
   const icon = STAMP_IMAGE_DEFAULT;
 
   return `
-    <div class="postage-stamp ${tone}">
+    <div class="postage-stamp ${tone}${item.used ? ' is-used' : ''}">
       ${amount > 1 ? `<div class="postage-stamp-value">+${amount}</div>` : ''}
       <div class="postage-stamp-inner">
         <div class="postage-stamp-icon">
@@ -419,7 +408,7 @@ function stampCardHtml(item, tone) {
                onerror="this.replaceWith(Object.assign(document.createElement('i'), {className:'fa-solid fa-stamp', style:'font-size:0.9rem;color:var(--gold)'}))">
         </div>
         <div class="postage-stamp-caption" title="${escapeHtml(activity)}">${escapeHtml(activity)}</div>
-        <div class="postage-stamp-date">${escapeHtml(displayDate(date))}</div>
+        <div class="postage-stamp-date">${escapeHtml(String(displayDate(date)).slice(0, 10))}</div>
       </div>
     </div>`;
 }
@@ -440,83 +429,82 @@ function goToSpread(delta) {
 }
 
 function playPageFlip(direction, newIndex) {
-  const spreadEl = document.querySelector('.stampbook-spread');
-  if (!spreadEl || prefersReducedMotion()) {
+  const spread = document.querySelector('.stampbook-spread');
+  if (!spread || prefersReducedMotion() || !spread.animate) {
     spreadIndex = newIndex;
     renderStampbook();
     return;
   }
-
-  if (isMobileSingle()) {
-    isFlipping = true;
-    document.getElementById('prevPageBtn').disabled = true;
-    document.getElementById('nextPageBtn').disabled = true;
-    spreadEl.classList.add('is-page-fading');
-    setTimeout(() => {
-      spreadIndex = newIndex;
-      isFlipping = false;
-      renderStampbook();
-      spreadEl.classList.remove('is-page-fading');
-    }, 180);
-    return;
-  }
-
-  const flippingPageEl = direction === 'next'
-    ? document.querySelector('.stampbook-page-right')
-    : document.querySelector('.stampbook-page-left');
-
-  if (!flippingPageEl) {
-    spreadIndex = newIndex;
-    renderStampbook();
-    return;
-  }
+  const single = isMobileSingle();
+  const forward = direction === 'next';
+  const left = spread.querySelector('.stampbook-page-left');
+  const right = spread.querySelector('.stampbook-page-right');
+  const oldLeft = left.innerHTML;
+  const oldRight = right.innerHTML;
+  const source = single || forward ? right : left;
+  const box = { left: source.offsetLeft, width: source.offsetWidth };
 
   isFlipping = true;
-  document.getElementById('prevPageBtn').disabled = true;
-  document.getElementById('nextPageBtn').disabled = true;
-
-  const frontHtml = flippingPageEl.innerHTML;
-  const leafLeft = flippingPageEl.offsetLeft;
-  const leafWidth = flippingPageEl.offsetWidth;
   spreadIndex = newIndex;
   renderStampbook();
 
-  const backHtml = flippingPageEl.innerHTML;
+  // หน้าหน้า/หลังของแผ่นที่พลิก และหน้าที่ยังต้องค้างของเดิมไว้ใต้แผ่น
+  let front, back = '';
+  if (single) {
+    front = forward ? oldRight : right.innerHTML;
+    if (!forward) right.innerHTML = oldRight;
+  } else if (forward) {
+    front = oldRight;
+    back = left.innerHTML;
+    left.innerHTML = oldLeft;
+  } else {
+    front = oldLeft;
+    back = right.innerHTML;
+    right.innerHTML = oldRight;
+  }
 
-  const overlay = document.createElement('div');
-  overlay.className = `page-flip-overlay ${direction === 'next' ? 'flip-forward' : 'flip-backward'}`;
-  overlay.style.left = leafLeft + 'px';
-  overlay.style.width = leafWidth + 'px';
-  overlay.style.transitionDuration = FLIP_DURATION_MS + 'ms';
+  const leaf = document.createElement('div');
+  leaf.className = 'book-leaf ' + (single ? 'leaf-single' : (forward ? 'leaf-next' : 'leaf-prev'));
+  leaf.style.left = box.left + 'px';
+  leaf.style.width = box.width + 'px';
+  [front, back].forEach((html, n) => {
+    const face = document.createElement('div');
+    face.className = 'page-flip-face' + (n ? ' page-flip-back' : '');
+    face.innerHTML = html;
+    face.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    leaf.appendChild(face);
+  });
+  spread.classList.add('is-turning');
+  spread.appendChild(leaf);
 
-  const front = document.createElement('div');
-  front.className = 'page-flip-face page-flip-front';
-  front.innerHTML = frontHtml;
-  front.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  const turned = 'rotateY(' + (single ? -105 : (forward ? -180 : 180)) + 'deg)';
+  const frames = [{ transform: 'rotateY(0deg)', opacity: 1 }, { transform: turned, opacity: single ? 0 : 1 }];
+  if (single && !forward) frames.reverse();
 
-  const back = document.createElement('div');
-  back.className = 'page-flip-face page-flip-back';
-  back.innerHTML = backHtml;
-  back.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
-
-  overlay.appendChild(front);
-  overlay.appendChild(back);
-  spreadEl.appendChild(overlay);
-  void overlay.offsetWidth;
-  overlay.classList.add('is-flipping');
-
-  let done = false;
-  const cleanup = () => {
-    if (done) return;
-    done = true;
-    overlay.remove();
+  const done = () => {
+    leaf.remove();
+    spread.classList.remove('is-turning');
     isFlipping = false;
     renderStampbook();
   };
-  overlay.addEventListener('transitionend', (e) => {
-    if (e.propertyName === 'transform') cleanup();
+  const anim = leaf.animate(frames, {
+    duration: single ? 600 : 900,
+    easing: 'cubic-bezier(.4, .05, .25, 1)',
+    fill: 'forwards'
   });
-  setTimeout(cleanup, FLIP_DURATION_MS + 150);
+  anim.onfinish = done;
+  anim.oncancel = done;
+}
+
+function enableSwipe() {
+  const spread = document.querySelector('.stampbook-spread');
+  let x = 0, y = 0;
+  spread.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  spread.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - x;
+    const dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goToSpread(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 function openRedeemModal(rewardId) {
@@ -564,36 +552,32 @@ function openRedeemModal(rewardId) {
     document.getElementById('confirmRedeemBtn').disabled = false;
   }
 
-  new bootstrap.Modal(document.getElementById('redeemModal')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('redeemModal')).show();
 }
 
 async function doRedeem() {
   if (!pendingRewardId) return;
-
-  const modalEl = document.getElementById('redeemModal');
+  const modal = bootstrap.Modal.getInstance(document.getElementById('redeemModal'));
   const confirmBtn = document.getElementById('confirmRedeemBtn');
-  if (confirmBtn) confirmBtn.disabled = true;
-  showLoading('กำลังร่ายเวทมนตร์แลกรางวัล...');
+  confirmBtn.disabled = true;
+  showLoading('กำลังบันทึกการแลกรางวัล...');
 
+  let redeemed = false;
   try {
     await API.redeemReward(session.employeeId, pendingRewardId);
-
-    bootstrap.Modal.getInstance(modalEl).hide();
+    redeemed = true;
+    modal.hide();
     await loadProfile();
     await loadRewards();
-    await Promise.all([
-      loadStampHistory(),
-      loadRedemptionHistory(),
-      loadDashboard()
-    ]);
-
-    showAlert('pageContent', 'แลกรางวัลสำเร็จ! 🎉 กรุณารอการอนุมัติจากฝ่าย HR', 'success');
+    await Promise.all([loadStampHistory(), loadRedemptionHistory(), loadDashboard()]);
+    showAlert('pageContent', 'แลกรางวัลสำเร็จ กรุณารอ HR อนุมัติ', 'success');
   } catch (err) {
-    bootstrap.Modal.getInstance(modalEl).hide();
-    showAlert('pageContent', err.message || 'เกิดข้อผิดพลาดในการแลกรางวัล', 'danger');
+    modal.hide();
+    showAlert('pageContent', redeemed
+      ? 'แลกรางวัลสำเร็จแล้ว แต่โหลดข้อมูลใหม่ไม่ได้ กรุณารีเฟรชหน้า ไม่ต้องกดแลกซ้ำ'
+      : err.message, redeemed ? 'warning' : 'danger');
   } finally {
     hideLoading();
-    if (confirmBtn) confirmBtn.disabled = false;
     pendingRewardId = null;
   }
 }
@@ -616,7 +600,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  showLoading('กำลังเปิดสมุดแสตมป์เวทมนตร์...');
+  showLoading('กำลังเปิดสมุดแสตมป์...');
 
   try {
     await loadProfile();
@@ -653,6 +637,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  enableSwipe();
   updateStackedLayout();
   lastMobileSingleState = isMobileSingle();
 

@@ -28,7 +28,7 @@ magic-stamp-passport/
 │   └── Code.gs                # Google Apps Script backend (deploy as Web App)
 ├── images/
 │   ├── stamps/
-│   │   └── stamp-default.svg   # default stamp graphic shown in stamp history
+│   │   └── stamp.png   # default stamp graphic shown in stamp history
 │   └── rewards/
 │       └── reward-placeholder.svg  # fallback image when a reward has no photo
 └── README.md
@@ -176,7 +176,7 @@ you don't need any image hosting:
 
 ### Stamp graphic — `images/stamps/`
 - Every earned stamp in the employee's history list shows the same graphic:
-  `images/stamps/stamp-default.svg`. Replace that file with your own artwork (keep the
+  `images/stamps/stamp.png`. Replace that file with your own artwork (keep the
   filename, or update `STAMP_IMAGE_DEFAULT` in `js/employee.js` if you rename it) to
   reskin the stamp icon across the whole app in one place.
 - If the image ever fails to load, it falls back to a Font Awesome stamp icon so the
@@ -190,7 +190,7 @@ you don't need any image hosting:
 
 The employee portal renders earned stamps as a real multi-page book
 (`js/employee.js` → `buildStampbookPages`): a front cover (name + total stamps), then
-numbered pages with exactly 6 postage-stamp slots each, and a back cover. Pages are
+numbered pages with exactly 9 stamp slots each, and a back cover. Pages are
 flipped two at a time (left/right spread) with the **แผ่นก่อน / แผ่นถัดไป** buttons.
 Change `STAMPS_PER_BOOK_PAGE` in `js/employee.js` if you want a different number of
 stamps per page. Redemption/refund ledger entries (negative stamp amounts) are filtered
@@ -261,3 +261,7 @@ change the thresholds:
 For questions about this system, contact your HR/IT administrator. This is an internal
 employee engagement tool — please do not expose the Apps Script Web App URL publicly
 outside company channels.
+
+## Employee PIN
+
+Add a `PIN` column (plain text format) to the `Employee` sheet. It is required to redeem rewards and view redemption codes. Employees without a PIN can only view their passport. This replaces the earlier note about Employee ID being the only credential. Redeploy a new Apps Script version after updating `Code.gs`.

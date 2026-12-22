@@ -35,7 +35,7 @@ function showLoading(msg) {
     el.innerHTML = `<div class="spinner-magic"></div><div id="loadingMsg"></div>`;
     document.body.appendChild(el);
   }
-  document.getElementById('loadingMsg').textContent = msg || 'กำลังเปิดสมุดเวทมนตร์...';
+  document.getElementById('loadingMsg').textContent = msg || 'กำลังโหลด...';
   el.style.display = 'flex';
 }
 function hideLoading() {
@@ -79,8 +79,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (submitBtn) submitBtn.disabled = true;
     showLoading('กำลังตรวจสอบรหัสพนักงาน...');
     try {
-      const employee = await API.loginEmployee(employeeId);
-      Session.save({ role: 'employee', employeeId: employee.EmployeeID, name: employee.FullName });
+      const employee = await API.loginEmployee(employeeId, document.getElementById('employeePinInput').value.trim());
+      Session.save({ role: 'employee', employeeId: employee.EmployeeID, name: employee.FullName, token: employee.Token || '' });
       window.location.href = 'employee.html';
     } catch (err) {
       hideLoading();
@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function logout() {
   const s = Session.get();
-  if (s && s.role === 'manager' && s.token) {
+  if (s && s.token) {
     // ยกเลิก token ฝั่งเซิร์ฟเวอร์ (รอไม่เกิน 1.5 วินาที แล้วออกต่อ)
     try {
       await Promise.race([

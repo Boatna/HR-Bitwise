@@ -1,5 +1,5 @@
 const API = (() => {
-  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz7i-11z7RJ7gC3HQmXtKb1ALFymSpONujXzwFyyvVrp5xrSMY1RZ6Cop8jVEj6ABHoJg/exec';
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzqJkubwkfp8iUfevAMyKpxI2k_V_ncf5Y4HEfsqAmmWdu3lSKuaAVoFRpf9PXN8kf9Sw/exec';
   const SESSION_KEY = 'msp_session';
 
   function getToken() {
@@ -19,7 +19,6 @@ const API = (() => {
     window.location.href = 'login.html';
   }
 
-  // opts.manager = true  -> แนบ token ผู้ดูแลไปกับทุกคำสั่ง
   async function call(action, payload = {}, opts = {}) {
     if (WEB_APP_URL.indexOf('YOUR_DEPLOYMENT_ID') !== -1) {
       throw new Error('ยังไม่ได้ตั้งค่า WEB_APP_URL ใน js/api.js กรุณาใส่ URL ของ Apps Script Web App ที่ deploy แล้ว (ดู README.md ข้อ 3)');
@@ -62,22 +61,22 @@ const API = (() => {
   const M = { manager: true };
 
   return {
-    // ---- Auth ----
-    loginEmployee: (employeeId) => call('getEmployee', { employeeId }),
+    loginEmployee: (employeeId, pin) => call('employeeLogin', { employeeId, pin }),
     loginManager: (managerId, pin) => call('authenticateManager', { managerId, pin }),
     logoutManager: () => call('logoutManager', {}, M),
-
-    // ---- Employee portal ----
     getEmployee: (employeeId) => call('getEmployee', { employeeId }),
     getStampHistory: (employeeId) => call('getStampHistory', { employeeId }),
     getRewards: () => call('getRewards'),
-    redeemReward: (employeeId, rewardId) => call('redeemReward', { employeeId, rewardId }),
+    redeemReward: (employeeId, rewardId) => call('redeemReward', { employeeId, rewardId }, M),
     getEmployeeDashboard: (employeeId) => call('getEmployeeDashboard', { employeeId }),
-    getRedemptionHistory: (employeeId) => call('getRedemptionHistory', { employeeId }),
-
-    // ---- HR / Manager portal (ต้องมี token) ----
+    getRedemptionHistory: (employeeId) => call('getRedemptionHistory', { employeeId }, M),
     searchEmployees: (query) => call('searchEmployees', { query }, M),
     addStamp: (payload) => call('addStamp', payload, M),
+    addStampBulk: (payload) => call('addStampBulk', payload, M),
+    getGrants: () => call('getGrants', {}, M),
+    cancelGrant: (row, key, reason) => call('cancelGrant', { row, key, reason }, M),
+    getEmployeeList: () => call('getEmployeeList', {}, M),
+    uploadImage: (data) => call('uploadImage', { data }, M),
     getAllRedemptions: () => call('getAllRedemptions', {}, M),
     approveRedemption: (redemptionId, status) =>
       call('approveRedemption', { redemptionId, status }, M),

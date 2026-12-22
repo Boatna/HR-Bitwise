@@ -8,55 +8,57 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="admin">
   <div class="sparkle-field" id="sparkleField"></div>
-  <div class="app-shell">
-
-    <nav class="navbar navbar-expand navbar-magic px-3 px-md-4">
-      <span class="navbar-brand d-flex align-items-center gap-2">
-        <img src="images/logo-bitwise.png" alt="Bitwise Group" class="navbar-logo">
-         HR / Manager Control Room
-      </span>
-      <div class="ms-auto d-flex align-items-center gap-3">
-        <span class="text-muted-light small d-none d-sm-inline" id="welcomeName"></span>
-        <button class="btn btn-magic-outline btn-sm" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
-      </div>
-    </nav>
-
-    <div class="container py-4">
-      <div class="row g-3 mb-4" id="hrStatsRow">
-        <div class="col-6 col-md-3">
-          <div class="stat-tile"><div class="stat-value" id="statTotalEmployees">0</div><div class="stat-label">พนักงานทั้งหมด</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-tile"><div class="stat-value" id="statTotalIssued">0</div><div class="stat-label">แสตมป์ที่แจกไปทั้งหมด</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-tile"><div class="stat-value" id="statTotalRedemptions">0</div><div class="stat-label">การแลกรางวัลทั้งหมด</div></div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-tile"><div class="stat-value" id="statPendingRedemptions">0</div><div class="stat-label">รออนุมัติ</div></div>
-        </div>
-      </div>
-
-      <ul class="nav nav-pills mb-4 gap-2" id="hrTabs">
+  <aside class="admin-side">
+    <div class="admin-brand">
+      <img src="images/logo-bitwise.png" alt="Bitwise Group" class="navbar-logo">
+      <span><i class="fa-solid fa-snowflake"></i> ระบบหลังบ้าน</span>
+    </div>
+    <ul class="nav nav-pills flex-column admin-menu" id="hrTabs">
         <li class="nav-item"><button class="nav-link active" data-tab="grant"><i class="fa-solid fa-stamp me-1"></i>ให้แสตมป์</button></li>
+        <li class="nav-item"><button class="nav-link" data-tab="history"><i class="fa-solid fa-clock-rotate-left me-1"></i>ประวัติ / ยกเลิก</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="search"><i class="fa-solid fa-magnifying-glass me-1"></i>ค้นหาพนักงาน</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="rewards"><i class="fa-solid fa-gifts me-1"></i>จัดการรางวัล</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="redemptions"><i class="fa-solid fa-list-check me-1"></i>คำขอแลกรางวัล</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="analytics"><i class="fa-solid fa-chart-line me-1"></i>วิเคราะห์ข้อมูล</button></li>
       </ul>
-
+    <button class="btn admin-logout" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
+  </aside>
+  <div class="admin-main">
+    <header class="admin-top">
+      <h1 id="pageTitle">ให้แสตมป์</h1>
+      <div class="admin-user"><i class="fa-solid fa-circle-user"></i> <span id="welcomeName"></span></div>
+    </header>
+    <main class="admin-content">
+      <div class="row g-3 mb-4" id="hrStatsRow">
+        <div class="col-6 col-md-3">
+          <div class="stat-tile"><i class="fa-solid fa-users kpi-icon"></i><div class="stat-value" id="statTotalEmployees">0</div><div class="stat-label">พนักงานทั้งหมด</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-tile"><i class="fa-solid fa-stamp kpi-icon"></i><div class="stat-value" id="statTotalIssued">0</div><div class="stat-label">แสตมป์ที่แจกไปทั้งหมด</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-tile"><i class="fa-solid fa-gift kpi-icon"></i><div class="stat-value" id="statTotalRedemptions">0</div><div class="stat-label">การแลกรางวัลทั้งหมด</div></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="stat-tile"><i class="fa-solid fa-hourglass-half kpi-icon"></i><div class="stat-value" id="statPendingRedemptions">0</div><div class="stat-label">รออนุมัติ</div></div>
+        </div>
+      </div>
       <!-- Grant Stamp Tab -->
       <div class="tab-pane" id="tab-grant">
-        <div class="card-magic p-4" style="max-width:640px;">
-          <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>มอบแสตมป์ให้พนักงาน</div>
+        <div class="card-magic p-4" style="max-width:720px;">
+          <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-stamp me-2"></i>มอบแสตมป์ให้พนักงาน</div>
           <div id="grantAlertBox"></div>
           <form id="grantStampForm">
             <div class="mb-3">
-              <label class="form-label fw-bold">รหัสพนักงาน</label>
-              <input type="text" class="form-control form-control-magic" id="grantEmployeeId" required>
-              <div class="form-text" id="grantEmployeePreview"></div>
+              <label class="form-label fw-bold" for="grantIds">รหัสพนักงาน (หลายคนได้ คั่นด้วยบรรทัดใหม่ เว้นวรรค หรือจุลภาค)</label>
+              <textarea class="form-control form-control-magic" id="grantIds" rows="4" required></textarea>
+              <div class="input-group mt-2">
+                <select class="form-select" id="grantDept"><option value="">เลือกแผนก</option></select>
+                <button type="button" class="btn btn-magic-outline" id="addDeptBtn">เพิ่มทั้งแผนก</button>
+              </div>
+              <div class="form-text" id="grantPreview"></div>
             </div>
             <div class="mb-3">
               <label class="form-label fw-bold">ชื่อกิจกรรม</label>
@@ -75,6 +77,18 @@
         </div>
       </div>
 
+      <div class="tab-pane d-none" id="tab-history">
+        <div class="card-magic p-4">
+          <div class="card-header-magic px-0 pt-0">ประวัติการให้แสตมป์ (200 รายการล่าสุด)</div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead><tr><th>วันที่</th><th>พนักงาน</th><th>กิจกรรม</th><th>จำนวน</th><th>ผู้ให้</th><th>การจัดการ</th></tr></thead>
+              <tbody id="grantsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- Search Tab -->
       <div class="tab-pane d-none" id="tab-search">
         <div class="card-magic p-4">
@@ -83,7 +97,7 @@
             <button class="btn btn-purple" id="searchBtn"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
           </div>
           <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table table-hover align-middle">
               <thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>ตำแหน่ง</th><th>แสตมป์สะสม</th></tr></thead>
               <tbody id="searchResultsBody"><tr><td colspan="5" class="text-center text-muted py-3">พิมพ์คำค้นหาแล้วกดค้นหา</td></tr></tbody>
             </table>
@@ -99,7 +113,7 @@
             <button class="btn btn-magic-gold btn-sm" onclick="openRewardEditor(null)"><i class="fa-solid fa-plus"></i> เพิ่มรางวัลใหม่</button>
           </div>
           <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table table-hover align-middle">
               <thead><tr><th>รูป</th><th>ชื่อรางวัล</th><th>ต้องการแสตมป์</th><th>คงเหลือ</th><th>รหัสของแลก</th><th>สถานะ</th><th></th></tr></thead>
               <tbody id="rewardsManageBody"><tr><td colspan="7" class="text-center text-muted py-3">กำลังโหลด...</td></tr></tbody>
             </table>
@@ -112,7 +126,7 @@
         <div class="card-magic p-4">
           <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-list-check me-2"></i>คำขอแลกรางวัลทั้งหมด</div>
           <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table table-hover align-middle">
               <thead><tr><th>พนักงาน</th><th>รางวัล</th><th>วันที่</th><th>แสตมป์ที่ใช้</th><th>สถานะ</th><th>การจัดการ</th></tr></thead>
               <tbody id="redemptionsBody"><tr><td colspan="6" class="text-center text-muted py-3">กำลังโหลด...</td></tr></tbody>
             </table>
@@ -148,10 +162,7 @@
           </div>
         </div>
       </div>
-
-    </div>
-
-    <div class="footer-magic">สมุดสะสมแสตมป์ดิจิตอล · HR / Manager Control Room</div>
+    </main>
   </div>
 
   <!-- Reward editor modal -->
@@ -177,12 +188,20 @@
               <div class="form-text">รหัสนี้จะแสดงให้พนักงานเห็นในประวัติการแลกรางวัล หลังจาก HR อนุมัติคำขอแลกแล้วเท่านั้น</div>
             </div>
             <div class="mb-3 mt-2">
+              <label class="form-label fw-bold" for="rewardFileField">อัปโหลดรูป</label>
+              <input type="file" class="form-control mb-1" id="rewardFileField" accept="image/jpeg,image/png,image/webp">
+              <div class="form-text mb-2" id="uploadStatus"></div>
               <label class="form-label fw-bold">รูปภาพ</label>
               <input class="form-control form-control-magic" id="rewardImageField"
                      placeholder="ชื่อไฟล์ใน images/rewards/ เช่น mug.jpg หรือวาง URL เต็ม">
               <div class="form-text">ใส่แค่ชื่อไฟล์ถ้ารูปอยู่ในโฟลเดอร์ <code>images/rewards/</code> ของโปรเจกต์ หรือวาง URL เต็มก็ได้</div>
               <img id="rewardImagePreview" src="" alt="preview"
                    style="display:none; width:90px; height:90px; object-fit:contain; border-radius:10px; margin-top:8px; border:1px solid var(--parchment-dark); background:var(--sky-1); padding:6px;">
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-sm-6"><label class="form-label fw-bold" for="rewardStartField">วันเริ่ม</label><input type="date" class="form-control form-control-magic" id="rewardStartField"></div>
+              <div class="col-sm-6"><label class="form-label fw-bold" for="rewardEndField">วันหมดเขต</label><input type="date" class="form-control form-control-magic" id="rewardEndField"></div>
+              <div class="form-text">เว้นว่างได้หากไม่จำกัดเวลา</div>
             </div>
             <div class="mb-1">
               <label class="form-label fw-bold">สถานะ</label>
@@ -205,5 +224,9 @@
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/hr.js"></script>
+  <script>
+    document.querySelectorAll('#hrTabs .nav-link').forEach(b =>
+      b.addEventListener('click', () => document.getElementById('pageTitle').textContent = b.textContent.trim()));
+  </script>
 </body>
 </html>

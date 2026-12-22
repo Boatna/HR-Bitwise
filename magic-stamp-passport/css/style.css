@@ -1043,3 +1043,191 @@ h1, h2, h3, h4, h5, h6 {
   .stampbook-grid { gap: 14px; }
   .stat-tile .stat-value { font-size: 2.2rem; }
 }
+/* ===== FACTORY THEME (ทับค่าเดิมด้านบน) ===== */
+:root{
+  --primary-blue:#1557A6;--primary-dark:#10263F;--primary-light:#E5EEF8;
+  --sky-1:#F1F4F7;--sky-2:#CBD3DC;--sky-3:#AAB6C3;--gold:#FFC20E;--ink:#1746A2;
+  --gray-400:#5B6776;--success:#18794E;--warning:#FFC20E;--danger:#C62828;
+  --radius-lg:8px;--radius-md:6px;--radius-sm:4px;
+  --shadow-soft:0 1px 3px rgba(16,38,63,.12);--shadow-medium:0 3px 10px rgba(16,38,63,.16);--shadow-deep:0 8px 24px rgba(16,38,63,.18);
+}
+body{background:#E9EDF1}
+.sparkle-field{display:none}
+.text-muted-light{color:var(--gray-400)}
+.hazard,.navbar-magic::after,.passport-header::after,.stamp-login-info::before{
+  content:"";position:absolute;left:0;right:0;height:6px;
+  background:repeating-linear-gradient(-45deg,var(--gold) 0 12px,#1B1F24 12px 24px)}
+.navbar-magic{position:relative;background:var(--primary-dark);border:0;padding-top:10px;padding-bottom:16px}
+.navbar-magic::after,.passport-header::after{bottom:0}
+.stamp-login-info::before{top:0}
+.navbar-magic .navbar-brand{color:#fff!important}
+.navbar-magic .text-muted-light{color:#D5DEE8}
+.navbar-logo{background:#fff;padding:3px 6px;border-radius:4px}
+.navbar-magic .btn-magic-outline{border-color:var(--gold);color:var(--gold)}
+.navbar-magic .btn-magic-outline:hover{background:var(--gold);color:var(--primary-dark)}
+.passport-book{border:0;animation:none}
+.passport-header{background:var(--primary-dark);padding-bottom:30px}
+.passport-header .text-muted-light{color:#D5DEE8}
+.passport-header .eyebrow{display:none}
+.passport-header .seal{border-radius:6px}
+.level-badge{background:var(--gold);color:var(--primary-dark);border-radius:4px}
+.level-badge i{color:var(--primary-dark)}
+.journey-track{height:16px;border-radius:3px}
+.journey-fill{border-radius:0;background:var(--gold)}
+.stat-tile{text-align:left;border:0;border-left:6px solid var(--gold)}
+.stat-tile:hover,.reward-card:hover{transform:none}
+.stat-tile .stat-value{color:var(--primary-dark)}
+.stat-tile .stat-label{font-size:.85rem;text-transform:none;letter-spacing:0}
+.btn-magic-gold,.btn-purple{background:var(--primary-blue);border-radius:4px;box-shadow:none;min-height:44px}
+.btn-magic-gold:hover,.btn-purple:hover{background:var(--primary-dark);transform:none;box-shadow:none}
+.btn-sm.btn-magic-gold,.btn-sm.btn-purple{min-height:36px;padding:6px 14px}
+.btn-magic-outline,.role-toggle .btn,.nav-pills .nav-link,.stampbook-nav .btn{border-radius:4px}
+.nav-pills .nav-link.active{background:var(--primary-dark);box-shadow:inset 0 -4px 0 var(--gold)}
+.card-magic,.reward-card{border-width:1px}
+.card-magic .card-header-magic{border-bottom:2px solid var(--primary-dark)}
+.table thead th{background:var(--sky-1);color:var(--primary-dark);white-space:nowrap}
+.badge-status-pending{color:#1B1F24}
+.reward-card .reward-image{background:var(--sky-1)}
+.stamp-login-info{background:var(--primary-dark);padding-top:46px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* ---------- สมุดสะสมแสตมป์: สมุดปกแข็ง + ตราประทับหมึก ---------- */
+.stampbook{background:var(--primary-dark);padding:14px;border-radius:10px;box-shadow:var(--shadow-deep)}
+.stampbook-title{color:var(--primary-dark);font-size:1.35rem}
+.stampbook-spread{border:0;border-radius:4px;box-shadow:none;min-height:420px}
+.stampbook-page,.page-flip-face{
+  background-color:#FCFDFB;
+  background-image:linear-gradient(#E3EAF0 1px,transparent 1px),linear-gradient(90deg,#E3EAF0 1px,transparent 1px);
+  background-size:22px 22px}
+.stampbook-spine{background:linear-gradient(90deg,#D5DBE1,#8D99A6,#D5DBE1);box-shadow:none}
+.stampbook-spine::after{border:0;border-left:3px dashed #fff;left:5px}
+.stampbook-page-header{color:var(--primary-dark);font-size:.85rem;letter-spacing:0;text-transform:none;border-bottom:2px solid var(--primary-dark)}
+.stampbook-grid{gap:10px;counter-reset:slot}
+.postage-stamp,.postage-stamp-empty{counter-increment:slot;aspect-ratio:1;width:100%;max-width:150px;justify-self:center;border-radius:50%}
+.postage-stamp,.postage-stamp.tone-b{
+  background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:none;padding:4px;transform:rotate(-6deg)}
+.postage-stamp.tone-b{--ink:#0B6B57;transform:rotate(5deg)}
+.postage-stamp:hover{transform:none;box-shadow:0 0 0 4px rgba(23,70,162,.15)}
+.postage-stamp::before{display:none}
+.postage-stamp::after{inset:4px;border:1px dashed var(--ink);border-radius:50%}
+.postage-stamp-inner{gap:0;padding:6px}
+.postage-stamp-icon{width:26px;height:26px;border:0}
+.postage-stamp-icon i{color:var(--ink)!important}
+.postage-stamp-caption{font-size:clamp(.62rem,1.6vw,.75rem);max-width:88%}
+.postage-stamp-date{font-size:.6rem;opacity:1}
+.postage-stamp.is-used{--ink:#6B7480;background:#EEF0F2}
+.postage-stamp.is-used .postage-stamp-inner{opacity:.55}
+.postage-stamp.is-used .postage-stamp-inner::before{
+  content:"ใช้แล้ว";position:absolute;top:38%;z-index:2;transform:rotate(-14deg);
+  border:2px solid var(--danger);color:var(--danger);background:#fff;font-weight:800;font-size:.75rem;padding:0 8px}
+.postage-stamp.is-used .postage-stamp-inner{opacity:1}
+.postage-stamp.is-used .postage-stamp-caption,.postage-stamp.is-used .postage-stamp-date,.postage-stamp.is-used .postage-stamp-icon{opacity:.6}
+.postage-stamp-empty{border-color:var(--sky-3);background:transparent;color:var(--gray-400)}
+.postage-stamp-empty i,.postage-stamp-empty span{display:none}
+.postage-stamp-empty::after{content:counter(slot);font-size:1.3rem;font-weight:700;opacity:.45}
+.stampbook-grid.is-cover{min-height:320px;background:var(--primary-blue);border:6px double var(--gold);border-radius:6px;gap:10px}
+.is-cover .stampbook-cover-icon{color:var(--gold);opacity:1;font-size:3rem}
+.is-cover .stampbook-cover-title,.is-cover .stampbook-cover-name{color:#fff}
+.is-cover .stampbook-cover-count{background:var(--gold);color:var(--primary-dark);border-radius:4px}
+.is-cover .stampbook-cover-hint{color:#E5EEF8;font-style:normal;font-size:.8rem}
+.stampbook-pageindicator{color:#fff}
+.stampbook-nav .btn-outline-primary{background:var(--gold);border-color:var(--gold);color:var(--primary-dark);min-height:44px}
+.stampbook-nav .btn-outline-primary:hover{background:#fff;color:var(--primary-dark)}
+.stamp-pin .postage-stamp-value{display:none}
+@media(max-width:575.98px){.stampbook{padding:8px}.stampbook-grid{gap:6px}.postage-stamp-icon{display:none}.stampbook-spine{display:none}}
+
+/* ===== ธีมฟ้า-ขาว โรงงานผลิตเครื่องปรับอากาศ ===== */
+:root{--primary-blue:#0877C9;--primary-dark:#07528F;--primary-light:#E3F4FD;--sky-1:#F2FAFF;--sky-2:#C9E6F8;--sky-3:#9BD0F0;--gold:#7FD6FF;--ink:#0868B0;--gray-800:#123A5A;--gray-700:#294B66}
+body{background:linear-gradient(180deg,#DFF2FD 0,#F7FCFF 360px,#fff 100%)}
+/* ลายบานเกล็ดช่องลมแอร์ แทนแถบคาดเตือน */
+.navbar-magic::after,.passport-header::after,.stamp-login-info::before{height:8px;background:repeating-linear-gradient(180deg,#8FD3F8 0 2px,#fff 2px 4px)}
+.navbar-magic{background:#fff;box-shadow:var(--shadow-soft)}
+.navbar-magic .navbar-brand{color:var(--primary-dark)!important}
+.navbar-magic .text-muted-light{color:var(--gray-700)}
+.navbar-logo{padding:0}
+.navbar-magic .btn-magic-outline{border-color:var(--primary-blue);color:var(--primary-blue)}
+.navbar-magic .btn-magic-outline:hover{background:var(--primary-blue);color:#fff}
+.passport-header,.stamp-login-info{background:linear-gradient(135deg,#0877C9,#07528F)}
+.passport-header .text-muted-light{color:#E3F4FD}
+.level-badge{background:#fff;color:var(--primary-dark)}
+.level-badge i{color:var(--primary-blue)}
+.journey-fill{background:linear-gradient(90deg,#7FD6FF,#0877C9)}
+.stat-tile{border-left-color:var(--primary-blue)}
+.nav-pills .nav-link.active{background:var(--primary-blue);box-shadow:none}
+:focus-visible{outline-color:var(--primary-dark)}
+/* สมุดแสตมป์ */
+.stampbook{background:linear-gradient(160deg,#BDE3FA,#8CCBF0)}
+.stampbook-page,.page-flip-face{background-color:#fff;background-image:linear-gradient(#E6F4FD 1px,transparent 1px),linear-gradient(90deg,#E6F4FD 1px,transparent 1px)}
+.stampbook-spine{background:linear-gradient(90deg,#E3F4FD,#9BD0F0,#E3F4FD)}
+.postage-stamp.tone-b{--ink:#00798C}
+.stampbook-grid.is-cover{background:linear-gradient(160deg,#0877C9,#07528F);border:6px double #CDEEFF}
+.is-cover .stampbook-cover-icon{color:#CDEEFF}
+.is-cover .stampbook-cover-count{background:#fff}
+.stampbook-pageindicator{color:#073F6E}
+.stampbook-nav .btn-outline-primary{background:#fff;border-color:#fff;color:var(--primary-dark)}
+.stampbook-nav .btn-outline-primary:hover{background:var(--primary-dark);color:#fff}
+
+/* ===== หน้าผู้ดูแลแบบระบบหลังบ้าน ===== */
+body.admin{background:#F3F8FC}
+.admin-side{position:fixed;inset:0 auto 0 0;width:240px;display:flex;flex-direction:column;gap:16px;padding:18px 12px;background:linear-gradient(180deg,#07528F,#063A66);color:#fff;z-index:20;overflow-y:auto}
+.admin-brand{display:flex;flex-direction:column;align-items:flex-start;gap:10px;font-weight:700;padding:0 6px 14px;border-bottom:1px solid rgba(255,255,255,.2)}
+.admin-brand .navbar-logo{padding:4px 8px}
+.admin-menu{gap:4px}
+.admin-menu .nav-link{width:100%;text-align:left;color:#D6ECFA;padding:11px 14px}
+.admin-menu .nav-link:hover{background:rgba(255,255,255,.12);color:#fff}
+.admin-menu .nav-link.active{background:#fff;color:#07528F}
+.admin-logout{margin-top:auto;border:1px solid rgba(255,255,255,.5);color:#fff}
+.admin-logout:hover{background:#fff;color:#07528F}
+.admin-main{margin-left:240px;position:relative;z-index:1;min-width:0}
+.admin-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--sky-2)}
+.admin-top h1{font-size:1.25rem;margin:0}
+.admin-content{padding:24px}
+.admin .stat-tile{position:relative;height:100%;border:1px solid var(--sky-2);border-top:4px solid var(--primary-blue);padding:16px 18px}
+.admin .kpi-icon{position:absolute;top:14px;right:14px;font-size:1.5rem;color:var(--sky-3)}
+.admin .table{font-size:.92rem}
+.admin .table thead th{background:var(--primary-light)}
+@media(max-width:991.98px){
+  .admin-side{position:static;width:auto;gap:10px}
+  .admin-brand{flex-direction:row;align-items:center}
+  .admin-menu{flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto}
+  .admin-menu .nav-link{width:auto;white-space:nowrap}
+  .admin-logout{margin:0}
+  .admin-main{margin-left:0}
+  .admin-content,.admin-top{padding:14px}
+}
+
+/* ===== ล็อกขนาดสมุดให้เท่ากันทุกหน้า ===== */
+.stampbook-page-header{height:34px;white-space:nowrap;overflow:hidden}
+.stampbook-grid,.stampbook-grid.is-cover{width:100%;max-width:470px;aspect-ratio:1;margin:0 auto;min-height:0}
+.stampbook-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+.stampbook-grid .postage-stamp,.stampbook-grid .postage-stamp-empty{width:100%;height:100%;max-width:none;min-width:0;min-height:0;aspect-ratio:auto}
+.stampbook-grid.is-cover{overflow:hidden}
+@media(max-width:360px){.is-cover .stampbook-cover-icon{font-size:2rem}.stampbook-grid.is-cover{gap:4px}}
+
+/* ===== เปิดพลิกแบบสมุด + รองรับทุกขนาดจอ ===== */
+.stampbook{width:100%;max-width:1080px;margin-inline:auto}
+.stampbook-spread{perspective:2200px;transform-style:flat;box-shadow:0 2px 0 #fff,0 4px 0 #B8D6EA,0 6px 0 #fff,0 8px 0 #B8D6EA,0 14px 22px rgba(7,82,143,.25);margin-bottom:8px}
+.stampbook-spread.is-turning{overflow:visible}
+.stampbook-page-left{box-shadow:inset -22px 0 24px -22px rgba(7,60,100,.35)}
+.stampbook-page-right{box-shadow:inset 22px 0 24px -22px rgba(7,60,100,.35)}
+.book-leaf{position:absolute;top:0;bottom:0;z-index:30;transform-style:preserve-3d;pointer-events:none;will-change:transform}
+.leaf-next{transform-origin:-7px center}
+.leaf-prev{transform-origin:calc(100% + 7px) center}
+.leaf-single{transform-origin:left center}
+.book-leaf .page-flip-face{box-shadow:0 12px 28px rgba(7,60,100,.28)}
+.leaf-next .page-flip-face:first-child::after,.leaf-prev .page-flip-back::after,.leaf-single .page-flip-face::after{background:linear-gradient(90deg,rgba(7,60,100,.22),transparent 22%,rgba(255,255,255,.5) 70%,rgba(7,60,100,.08))}
+.leaf-prev .page-flip-face:first-child::after,.leaf-next .page-flip-back::after{background:linear-gradient(270deg,rgba(7,60,100,.22),transparent 22%,rgba(255,255,255,.5) 70%,rgba(7,60,100,.08))}
+.stampbook-spread.is-mobile-single{max-width:520px;margin-inline:auto;border-left:10px solid var(--primary-dark)}
+.stampbook-cover-name{overflow-wrap:anywhere}
+@media(max-width:767.98px){
+  .stampbook{padding:8px}
+  .stampbook-spread{min-height:0}
+  .stampbook-nav{display:grid;grid-template-columns:1fr 1fr}
+  .stampbook-pageindicator{grid-column:1/-1;order:-1;text-align:center}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .stampbook-grid,.stampbook-grid.is-cover{max-width:68vh}
+}
+
+.grant-names{display:flex;flex-wrap:wrap;gap:4px;max-height:120px;overflow:auto;margin-top:4px}
+.grant-names span{background:var(--primary-light);padding:2px 8px;border-radius:4px}
