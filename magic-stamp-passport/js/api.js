@@ -1,5 +1,5 @@
 const API = (() => {
-  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxztnsh_bA-h-7W6Wnb4-INs2d5c8JWwsHwqlCV8zNRKTyxNpjh_43OsIBfDWYuY9DM3g/exec';
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzLGIo08YWuZVIR9vYS4jn89YW0Cha6vD2HH8jraiqDD4AkzPi6mjbmLC7y344sjXgvag/exec';
   const SESSION_KEY = 'msp_session';
   const AUTH_NOTICE_KEY = 'msp_auth_notice';
   const REQUEST_TIMEOUT_MS = 35000;
