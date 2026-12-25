@@ -1,6 +1,8 @@
 const API = (() => {
-  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwvDu38O4AMhl7rYqUigMf74dfKM-WUy-yBEpTBnAXXDa9u1Oph7LUwsSsMIYDk4eHY1w/exec';
+  const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxztnsh_bA-h-7W6Wnb4-INs2d5c8JWwsHwqlCV8zNRKTyxNpjh_43OsIBfDWYuY9DM3g/exec';
   const SESSION_KEY = 'msp_session';
+  const AUTH_NOTICE_KEY = 'msp_auth_notice';
+  const REQUEST_TIMEOUT_MS = 35000;
 
   function getToken() {
     try {
@@ -15,7 +17,9 @@ const API = (() => {
     if (authRedirecting) return;
     authRedirecting = true;
     sessionStorage.removeItem(SESSION_KEY);
-    alert(msg || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    try {
+      sessionStorage.setItem(AUTH_NOTICE_KEY, msg || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    } catch (e) { /* ignore */ }
     window.location.href = 'login.html';
   }
 
@@ -23,19 +27,29 @@ const API = (() => {
     if (WEB_APP_URL.indexOf('YOUR_DEPLOYMENT_ID') !== -1) {
       throw new Error('ยังไม่ได้ตั้งค่า WEB_APP_URL ใน js/api.js กรุณาใส่ URL ของ Apps Script Web App ที่ deploy แล้ว (ดู README.md ข้อ 3)');
     }
+    const useAuth = Boolean(opts.auth || opts.manager);
     const body = JSON.stringify(
-      Object.assign({ action }, payload, opts.manager ? { token: getToken() } : {})
+      Object.assign({ action }, payload, useAuth ? { token: getToken() } : {})
     );
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
 
     let response;
     try {
       response = await fetch(WEB_APP_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body
+        body,
+        signal: controller ? controller.signal : undefined
       });
     } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('การเชื่อมต่อใช้เวลานานเกินไป กรุณาลองใหม่อีกครั้ง');
+      }
       throw new Error('ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาตรวจสอบอินเทอร์เน็ต หรือ URL ของ Apps Script');
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
     if (!response.ok) {
@@ -53,37 +67,48 @@ const API = (() => {
       if (data.code === 'AUTH' && action !== 'logoutManager') {
         handleAuthExpired(data.message);
       }
-      throw new Error(data.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ');
+      const err = new Error(data.message || 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ');
+      if (data.code) err.code = data.code;
+      throw err;
     }
     return data.data;
   }
 
-  const M = { manager: true };
+  const A = { auth: true };
 
   return {
     loginEmployee: (employeeId, pin) => call('employeeLogin', { employeeId, pin }),
     loginManager: (managerId, pin) => call('authenticateManager', { managerId, pin }),
-    logoutManager: () => call('logoutManager', {}, M),
-    getEmployee: (employeeId) => call('getEmployee', { employeeId }),
-    getStampHistory: (employeeId) => call('getStampHistory', { employeeId }),
+    logoutManager: () => call('logoutManager', {}, A),
+    getCategories: () => call('getCategories'),
+    getActivities: () => call('getActivities'),
     getRewards: () => call('getRewards'),
-    redeemReward: (employeeId, rewardId) => call('redeemReward', { employeeId, rewardId }, M),
-    getEmployeeDashboard: (employeeId) => call('getEmployeeDashboard', { employeeId }),
-    getRedemptionHistory: (employeeId) => call('getRedemptionHistory', { employeeId }, M),
-    searchEmployees: (query) => call('searchEmployees', { query }, M),
-    addStamp: (payload) => call('addStamp', payload, M),
-    addStampBulk: (payload) => call('addStampBulk', payload, M),
-    getGrants: () => call('getGrants', {}, M),
-    cancelGrant: (row, key, reason) => call('cancelGrant', { row, key, reason }, M),
-    getEmployeeList: () => call('getEmployeeList', {}, M),
-    uploadImage: (data) => call('uploadImage', { data }, M),
-    getAllRedemptions: () => call('getAllRedemptions', {}, M),
-    approveRedemption: (redemptionId, status) =>
-      call('approveRedemption', { redemptionId, status }, M),
-    getRewardsAdmin: () => call('getRewardsAdmin', {}, M),
-    createReward: (reward) => call('createReward', reward, M),
-    updateReward: (reward) => call('updateReward', reward, M),
-    disableReward: (rewardId) => call('disableReward', { rewardId }, M),
-    getHrDashboard: () => call('getHrDashboard', {}, M)
+    getEmployee: (employeeId) => call('getEmployee', { employeeId }, A),
+    getStampHistory: (employeeId) => call('getStampHistory', { employeeId }, A),
+    getEmployeeDashboard: (employeeId) => call('getEmployeeDashboard', { employeeId }, A),
+    getRedemptionHistory: (employeeId) => call('getRedemptionHistory', { employeeId }, A),
+    getBootstrapEmployee: (employeeId) => call('getBootstrapEmployee', { employeeId }, A),
+    redeemReward: (employeeId, rewardId) => call('redeemReward', { employeeId, rewardId }, A),
+    searchEmployees: (query) => call('searchEmployees', { query }, A),
+    addStamp: (payload) => call('addStamp', payload, A),
+    addStampBulk: (payload) => call('addStampBulk', payload, A),
+    getGrants: () => call('getGrants', {}, A),
+    cancelGrant: (row, key, reason) => call('cancelGrant', { row, key, reason }, A),
+    getEmployeeList: () => call('getEmployeeList', {}, A),
+    uploadImage: (data) => call('uploadImage', { data }, A),
+    getAllRedemptions: () => call('getAllRedemptions', {}, A),
+    approveRedemption: (redemptionId, status, reason) =>
+      call('approveRedemption', { redemptionId, status, reason }, A),
+    getRewardsAdmin: () => call('getRewardsAdmin', {}, A),
+    createReward: (reward) => call('createReward', reward, A),
+    updateReward: (reward) => call('updateReward', reward, A),
+    disableReward: (rewardId) => call('disableReward', { rewardId }, A),
+    getHrDashboard: () => call('getHrDashboard', {}, A),
+    saveCategory: (category) => call('saveCategory', category, A),
+    saveActivity: (activity) => call('saveActivity', activity, A),
+    setEmployeePin: (employeeId, pin) => call('setEmployeePin', { employeeId, pin }, A),
+    createEmployee: (employee) => call('createEmployee', employee, A),
+    updateEmployee: (employee) => call('updateEmployee', employee, A),
+    deleteEmployee: (employeeId) => call('deleteEmployee', { employeeId }, A)
   };
 })();

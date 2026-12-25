@@ -1,21 +1,24 @@
 const LEVELS = [
-  { name: 'Beginner',   th: 'นักสะสมมือใหม่',      min: 0,    icon: 'fa-compass' },
-  { name: 'Collector',    th: 'นักสะสม',         min: 10,   icon: 'fa-cloud-moon' },
-  { name: 'Curator', th: 'ภัณฑารักษ์',      min: 25,   icon: 'fa-map' },
-  { name: 'Connoisseur',       th: 'ผู้เชี่ยวชาญ',        min: 50,   icon: 'fa-shield-heart' },
-  { name: 'Grandmaster',     th: 'ปรมาจารย์แห่งการสะสม',          min: 100,  icon: 'fa-crown' },
-  { name: 'Luminary',      th: 'ผู้ทรงคุณวุฒิ',        min: 300,  icon: 'fa-gem' },
-  { name: 'Legend',       th: 'ตำนาน',            min: 500,  icon: 'fa-meteor' },
-  { name: 'Mythic',       th: 'ผู้วิเศษ',           min: 1000, icon: 'fa-hat-wizard' }
+  { name: 'Beginner',    th: 'นักสะสมมือใหม่',       min: 0,    icon: 'fa-compass' },
+  { name: 'Collector',   th: 'นักสะสม',              min: 10,   icon: 'fa-star' },
+  { name: 'Curator',     th: 'ภัณฑารักษ์',           min: 25,   icon: 'fa-map' },
+  { name: 'Connoisseur', th: 'ผู้เชี่ยวชาญ',         min: 50,   icon: 'fa-shield-heart' },
+  { name: 'Grandmaster', th: 'ปรมาจารย์แห่งการสะสม', min: 100,  icon: 'fa-crown' },
+  { name: 'Luminary',    th: 'ผู้ทรงคุณวุฒิ',        min: 300,  icon: 'fa-gem' },
+  { name: 'Legend',      th: 'ตำนาน',                min: 500,  icon: 'fa-meteor' },
+  { name: 'Mythic',      th: 'ผู้วิเศษ',             min: 1000, icon: 'fa-award' }
 ];
 
 const STAMPS_PER_BOOK_PAGE = 9;
-const FLIP_DURATION_MS = 700;
 
 let session = null;
+let categoriesCache = DEFAULT_STAMP_CATEGORIES.slice();
+let categorySummaryCache = [];
 let rewardsCache = [];
 let employeeCache = null;
-let stampHistoryCache = [];
+let rawStampHistory = [];
+let stampGrantEntries = [];
+let stampbookEntries = [];
 let redemptionHistoryCache = [];
 let stampbookPages = [];
 let spreadIndex = 0;
@@ -23,9 +26,8 @@ let totalSpreadsCache = 1;
 let isFlipping = false;
 let pendingRewardId = null;
 let lastMobileSingleState = null;
-
-const REWARD_IMAGE_FOLDER = 'images/rewards/';
-const STAMP_IMAGE_DEFAULT = 'images/stamps/stamp.png';
+let activeCategoryFilter = 'ALL';
+let activeRewardFilter = 'all';
 
 function getLevelInfo(stamps) {
   let current = LEVELS[0];
@@ -39,85 +41,75 @@ function getLevelInfo(stamps) {
   return { current, next };
 }
 
-function resolveRewardImage(value) {
-  if (!value) return REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
-  let v = String(value).trim();
-  if (/^https?:\/\//i.test(v)) return v;
-  v = v.replace(/\\/g, '/');
-  const parts = v.split('/').filter(Boolean);
-  const filename = parts[parts.length - 1] || '';
-  if (!filename) return REWARD_IMAGE_FOLDER + 'reward-placeholder.svg';
-  return REWARD_IMAGE_FOLDER + filename;
-}
-
-function escapeHtml(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function displayDate(dateStr) {
-  return dateStr || '';
-}
-
-function showLoading(message) {
-  const existing = document.querySelector('.loading-overlay');
-  if (existing) existing.remove();
-
-  const overlay = document.createElement('div');
-  overlay.className = 'loading-overlay';
-  overlay.innerHTML = `
-    <div class="spinner-magic"></div>
-    <div>${escapeHtml(message)}</div>
-  `;
-  document.body.appendChild(overlay);
-}
-
-function hideLoading() {
-  const overlay = document.querySelector('.loading-overlay');
-  if (overlay) overlay.remove();
-}
-
-function showAlert(containerId, message, type = 'info') {
-  toast(message, type);
-}
-
 function prefersReducedMotion() {
   return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function updateStackedLayout() {
-  const spreadEl = document.querySelector('.stampbook-spread');
-  if (!spreadEl) return;
-  spreadEl.classList.toggle('is-stacked', window.innerWidth < 768);
 }
 
 function isMobileSingle() {
   return window.innerWidth < 768;
 }
 
-async function loadProfile() {
-  employeeCache = await API.getEmployee(session.employeeId);
+function applyBootstrapPayload(data) {
+  employeeCache = data.employee;
+  categoriesCache = (data.categories && data.categories.length) ? data.categories : DEFAULT_STAMP_CATEGORIES.slice();
+  categorySummaryCache = data.categorySummary || [];
+  rewardsCache = data.rewards || [];
+  rawStampHistory = data.stampHistory || [];
+  redemptionHistoryCache = data.redemptionHistory || [];
 
+  renderProfile();
+  renderDashboardStats(data.dashboard || {});
+  processStampHistory();
+  renderCategorySummary();
+  renderCategoryFilterControls();
+  renderStampbook();
+  renderStampHistoryList();
+  renderRewards();
+  renderRedemptionHistory();
+}
+
+async function loadAllEmployeeData() {
+  try {
+    const boot = await API.getBootstrapEmployee(session.employeeId);
+    applyBootstrapPayload(boot);
+  } catch (err) {
+    // Fallback for older Code.gs deployments without getBootstrapEmployee
+    if (String(err.message || '').indexOf('ไม่รู้จัก action') === -1) throw err;
+    const [emp, rewards, history, redemptions, dash] = await Promise.all([
+      API.getEmployee(session.employeeId),
+      API.getRewards(),
+      API.getStampHistory(session.employeeId),
+      API.getRedemptionHistory(session.employeeId),
+      API.getEmployeeDashboard(session.employeeId)
+    ]);
+    applyBootstrapPayload({
+      employee: emp,
+      categories: DEFAULT_STAMP_CATEGORIES.slice(),
+      categorySummary: dash.categorySummary || [],
+      rewards: rewards,
+      stampHistory: history,
+      redemptionHistory: redemptions,
+      dashboard: dash
+    });
+  }
+}
+
+function renderProfile() {
+  if (!employeeCache) return;
   document.getElementById('empName').textContent = employeeCache.FullName || 'ไม่ระบุชื่อ';
-  document.getElementById('empMeta').textContent = `${employeeCache.Position || ''} · ${employeeCache.Department || ''}`;
-  document.getElementById('coverName').textContent = employeeCache.FullName || '——';
+  document.getElementById('empMeta').textContent = [employeeCache.Position, employeeCache.Department, employeeCache.Plant]
+    .filter(Boolean).join(' · ');
 
-  const stamps = employeeCache.TotalStamps || 0;
+  const stamps = Number(employeeCache.TotalStamps) || 0;
   document.getElementById('stampCount').textContent = stamps;
-  document.getElementById('coverCount').textContent = stamps + ' แสตมป์';
   document.getElementById('statTotalStamps').textContent = stamps;
 
   const { current, next } = getLevelInfo(stamps);
   document.getElementById('levelBadge').innerHTML =
-    `<i class="fa-solid ${current.icon}"></i> ${current.th} (${current.name})`;
+    `<i class="fa-solid ${escapeHtml(current.icon)}"></i> ${escapeHtml(current.th)} (${escapeHtml(current.name)})`;
 
   let pct = 100;
-  let hint = 'คุณไปถึงระดับสูงสุดแล้ว! ✨';
+  let hint = 'คุณไปถึงระดับสูงสุดแล้ว!';
   if (next) {
     const span = next.min - current.min;
     pct = Math.min(100, Math.round(((stamps - current.min) / span) * 100));
@@ -127,153 +119,192 @@ async function loadProfile() {
   document.getElementById('nextLevelHint').textContent = hint;
 }
 
-async function loadStampHistory() {
-  const data = await API.getStampHistory(session.employeeId);
-  const chronological = (data || []).slice().reverse();
-  let collected = [];
-  let used = 0;
-  // เก็บตราที่เคยได้ไว้ครบ ดวงที่ใช้แลกแล้วจะถูกทำเครื่องหมาย "ใช้แล้ว"
-  chronological.forEach(item => {
-    const amount = Math.trunc(Number(item.StampAmount) || 0);
-    if (amount < 0 || String(item.GrantedBy).indexOf('System') === 0) {
-      used -= amount;
-      return;
-    }
-    for (let i = 0; i < amount; i++) collected.push({ ...item, StampAmount: 1 });
-  });
-  collected.forEach((stamp, i) => { stamp.used = i < used; });
-
-  stampHistoryCache = collected.reverse();
-
-  document.getElementById('stampHistoryList').innerHTML = (data || [])
-    .filter(d => Number(d.StampAmount) > 0 && String(d.GrantedBy).indexOf('System') !== 0)
-    .map(d => `<li><span><strong>${escapeHtml(d.ActivityName || 'กิจกรรม')}</strong><small>${escapeHtml(d.DateTime)}</small></span><b>+${Number(d.StampAmount)}</b></li>`)
-    .join('') || '<li>ยังไม่มีแสตมป์ เข้าร่วมกิจกรรมเพื่อรับดวงแรก</li>';
-
-  spreadIndex = 0;
-  renderStampbook();
-}
-
-async function loadRewards() {
-  rewardsCache = await API.getRewards();
-  renderRewards();
-}
-
-function renderRewards() {
-  const grid = document.getElementById('rewardsGrid');
-  const active = rewardsCache.filter(r => r.Status === 'Active');
-
-  if (active.length === 0) {
-    grid.innerHTML = `<div class="text-center text-muted-light py-4 w-100">ยังไม่มีรางวัลในขณะนี้</div>`;
-    return;
-  }
-
-  const employeeStamps = employeeCache ? (employeeCache.TotalStamps || 0) : 0;
-
-  grid.innerHTML = active.map(r => {
-    const id = r.RewardID;
-    const name = r.RewardName;
-    const desc = r.Description || '';
-    const cost = r.RequiredStamps || 0;
-    const qty = r.RemainingQuantity || 0;
-    const img = resolveRewardImage(r.RewardImage);
-    const canRedeem = employeeStamps >= cost && qty > 0;
-
-    return `
-    <div class="col-md-6 col-lg-4 col-xxl-3">
-      <div class="reward-card">
-        <div class="reward-image">
-          <img src="${escapeHtml(img)}" alt="${escapeHtml(name)}"
-               onerror="this.src='${REWARD_IMAGE_FOLDER}reward-placeholder.svg'">
-        </div>
-        <div class="reward-body">
-          <h5 class="font-heading" style="color:var(--primary-blue)">${escapeHtml(name)}</h5>
-          <p class="small text-muted-light flex-grow-1">${escapeHtml(desc)}</p>
-          <div class="d-flex flex-wrap gap-1 justify-content-between align-items-center mb-2">
-            <span class="reward-req"><i class="fa-solid fa-stamp"></i> ${cost} แสตมป์</span>
-            <span class="small text-muted-light">เหลือ ${qty} ชิ้น${r.EndDate ? ' (ถึง ' + escapeHtml(r.EndDate.split('-').reverse().join('/')) + ')' : ''}</span>
-          </div>
-          <button class="btn btn-magic-gold w-100" onclick="openRedeemModal('${id}')"
-            ${!canRedeem ? 'disabled' : ''}>
-            ${qty <= 0 ? 'ของหมด' : (employeeStamps < cost ? 'แสตมป์ไม่พอ' : 'แลกรางวัลนี้')}
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
-  }).join('');
-}
-
-async function loadRedemptionHistory() {
-  redemptionHistoryCache = await API.getRedemptionHistory(session.employeeId);
-  renderRedemptionHistory();
-}
-
-function renderRedemptionHistory() {
-  const box = document.getElementById('redemptionHistoryList');
-
-  if (!redemptionHistoryCache || redemptionHistoryCache.length === 0) {
-    box.innerHTML = `<tr><td colspan="6" class="text-center text-muted-light py-4">ยังไม่มีการแลกรางวัล</td></tr>`;
-    return;
-  }
-
-  const statusClass = s => {
-    const status = (s || '').toLowerCase();
-    if (status === 'approved') return 'badge-status-active';
-    if (status === 'rejected') return 'badge-status-rejected';
-    return 'badge-status-pending';
-  };
-
-  const statusLabel = s => {
-    const status = (s || '').toLowerCase();
-    if (status === 'approved') return 'อนุมัติแล้ว';
-    if (status === 'rejected') return 'ถูกปฏิเสธ';
-    return 'รอดำเนินการ';
-  };
-
-  box.innerHTML = redemptionHistoryCache.map(r => {
-    const reward = rewardsCache.find(x => String(x.RewardID) === String(r.RewardID));
-    const imgSrc = resolveRewardImage(r.RewardImage || (reward ? reward.RewardImage : ''));
-    const usedStamps = r.UsedStamps || 0;
-    const isApproved = (r.ApprovalStatus || '').toLowerCase() === 'approved';
-    const code = isApproved ? (r.RedemptionCode || '') : '';
-
-    return `
-    <tr>
-      <td>
-        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.RewardName || 'reward')}"
-             style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--sky-1);padding:3px;"
-             onerror="this.src='${REWARD_IMAGE_FOLDER}reward-placeholder.svg'">
-      </td>
-      <td class="fw-bold" style="color:var(--primary-blue)">${escapeHtml(r.RewardName || 'รางวัล')}</td>
-      <td class="small text-muted-light">${escapeHtml(displayDate(r.RedemptionDate))}</td>
-      <td>${usedStamps}</td>
-      <td><span class="badge ${statusClass(r.ApprovalStatus)}">${statusLabel(r.ApprovalStatus)}</span></td>
-      <td>${code ? `<code>${escapeHtml(code)}</code>` : '<span class="text-muted-light">—</span>'}</td>
-    </tr>
-  `;
-  }).join('');
-}
-
-async function loadDashboard() {
-  const stats = await API.getEmployeeDashboard(session.employeeId);
-  document.getElementById('statTotalStamps').textContent = stats.totalStamps || 0;
+function renderDashboardStats(stats) {
+  document.getElementById('statTotalStamps').textContent = stats.totalStamps ?? (employeeCache ? employeeCache.TotalStamps : 0) ?? 0;
   document.getElementById('statActivities').textContent = stats.totalActivities || 0;
   document.getElementById('statRedeemed').textContent = stats.totalRedeemed || 0;
 }
 
-function buildStampbookPages() {
-  const pages = [{ type: 'cover' }];
+function processStampHistory() {
+  const chronological = (rawStampHistory || []).slice().reverse();
+  const grantEntries = [];
+  const collected = [];
+  let totalUsed = 0;
 
-  if (!stampHistoryCache || stampHistoryCache.length === 0) {
+  chronological.forEach(item => {
+    const amount = Math.trunc(Number(item.StampAmount) || 0);
+    if (amount < 0 || String(item.GrantedBy || '').indexOf('System') === 0) {
+      totalUsed -= amount;
+      return;
+    }
+    const meta = getCategoryMeta(item.CategoryID, categoriesCache);
+    const enriched = {
+      ...item,
+      CategoryID: item.CategoryID || meta.CategoryID,
+      CategoryName: item.CategoryName || meta.CategoryName,
+      ColorHex: item.ColorHex || meta.ColorHex,
+      BadgeBgHex: item.BadgeBgHex || meta.BadgeBgHex,
+      IconClass: item.IconClass || meta.IconClass,
+      StampImage: item.StampImage || meta.StampImage,
+      StampAmount: amount
+    };
+    grantEntries.push(enriched);
+
+    // Split each granted stamp into an individual stamp slot across pages
+    for (let i = 0; i < amount; i++) {
+      collected.push({
+        ...enriched,
+        StampAmount: 1,
+        grantTotal: amount,
+        stampIndexInGrant: i + 1,
+        used: false
+      });
+    }
+  });
+
+  const usedCount = Math.max(0, totalUsed);
+  collected.forEach((stamp, idx) => {
+    stamp.used = idx < usedCount;
+  });
+
+  stampGrantEntries = grantEntries.reverse();
+  stampbookEntries = collected.reverse();
+
+  // Compute category summary locally if backend didn't provide it
+  if (!categorySummaryCache.length) {
+    const byCat = {};
+    categoriesCache.forEach(c => {
+      byCat[c.CategoryID] = { ...c, stamps: 0, activities: 0 };
+    });
+    grantEntries.forEach(e => {
+      const cid = e.CategoryID || 'GENERAL';
+      if (!byCat[cid]) byCat[cid] = { ...getCategoryMeta(cid, categoriesCache), stamps: 0, activities: 0 };
+      byCat[cid].stamps += e.StampAmount;
+      byCat[cid].activities += 1;
+    });
+    categorySummaryCache = Object.values(byCat);
+  }
+}
+
+function renderCategorySummary() {
+  const row = document.getElementById('categorySummaryRow');
+  if (!row) return;
+  const items = categorySummaryCache.length ? categorySummaryCache : categoriesCache.map(c => ({ ...c, stamps: 0, activities: 0 }));
+
+  row.innerHTML = items.map(c => {
+    const isActive = activeCategoryFilter === c.CategoryID;
+    const imgSrc = resolveStampImage(c.StampImage, c.CategoryID, categoriesCache);
+    return `
+      <button type="button"
+              class="category-summary-card${isActive ? ' is-active' : ''}"
+              data-category-id="${escapeHtml(c.CategoryID)}"
+              style="--cat-color:${escapeHtml(c.ColorHex || '#1C6FB0')}; --cat-bg:${escapeHtml(c.BadgeBgHex || '#E0F2FE')};">
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(c.CategoryName)}" class="cat-mini-stamp"
+             onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
+        <div class="cat-card-info">
+          <div class="cat-card-name">${escapeHtml(c.CategoryName)}</div>
+          <div class="cat-card-count"><strong>${Number(c.stamps) || 0}</strong> แสตมป์ · ${Number(c.activities) || 0} ครั้ง</div>
+        </div>
+      </button>`;
+  }).join('');
+}
+
+function renderCategoryFilterControls() {
+  const bar = document.getElementById('stampbookFilterBar');
+  const select = document.getElementById('historyCategorySelect');
+  const items = categorySummaryCache.length ? categorySummaryCache : categoriesCache.map(c => ({ ...c, stamps: 0 }));
+
+  if (bar) {
+    const totalCount = stampbookEntries.length;
+    bar.innerHTML = `
+      <button type="button" class="cat-filter-chip${activeCategoryFilter === 'ALL' ? ' is-active' : ''}" data-category-id="ALL">
+        <i class="fa-solid fa-border-all"></i> ทั้งหมด <span class="chip-count">${totalCount}</span>
+      </button>` +
+      items.map(c => `
+        <button type="button"
+                class="cat-filter-chip${activeCategoryFilter === c.CategoryID ? ' is-active' : ''}"
+                data-category-id="${escapeHtml(c.CategoryID)}"
+                style="--cat-color:${escapeHtml(c.ColorHex || '#1C6FB0')}; --cat-bg:${escapeHtml(c.BadgeBgHex || '#E0F2FE')};">
+          <i class="fa-solid ${escapeHtml(c.IconClass || 'fa-stamp')}"></i>
+          ${escapeHtml(c.CategoryName)}
+          <span class="chip-count">${Number(c.stamps) || 0}</span>
+        </button>`).join('');
+  }
+
+  if (select) {
+    const current = select.value;
+    select.innerHTML = '<option value="">ทุกหมวดหมู่</option>' +
+      items.map(c => `<option value="${escapeHtml(c.CategoryID)}">${escapeHtml(c.CategoryName)}</option>`).join('');
+    select.value = current;
+  }
+}
+
+function setCategoryFilter(categoryId) {
+  activeCategoryFilter = categoryId || 'ALL';
+  spreadIndex = 0;
+  const select = document.getElementById('historyCategorySelect');
+  if (select) select.value = activeCategoryFilter === 'ALL' ? '' : activeCategoryFilter;
+  renderCategorySummary();
+  renderCategoryFilterControls();
+  renderStampbook();
+  renderStampHistoryList();
+}
+
+function getFilteredStampEntries() {
+  if (activeCategoryFilter === 'ALL') return stampbookEntries;
+  return stampbookEntries.filter(e => String(e.CategoryID).toUpperCase() === activeCategoryFilter);
+}
+
+function renderStampHistoryList() {
+  const listEl = document.getElementById('stampHistoryList');
+  if (!listEl) return;
+  const q = (document.getElementById('historySearchInput')?.value || '').trim().toLowerCase();
+  const catFilter = document.getElementById('historyCategorySelect')?.value || '';
+
+  const filtered = stampGrantEntries.filter(d => {
+    const matchCat = !catFilter || String(d.CategoryID).toUpperCase() === catFilter;
+    const matchText = !q ||
+      String(d.ActivityName || '').toLowerCase().includes(q) ||
+      String(d.CategoryName || '').toLowerCase().includes(q) ||
+      String(d.Remark || '').toLowerCase().includes(q);
+    return matchCat && matchText;
+  });
+
+  listEl.innerHTML = filtered.map(d => {
+    const imgSrc = resolveStampImage(d.StampImage, d.CategoryID, categoriesCache);
+    return `
+      <li>
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(d.CategoryName)}" class="history-stamp-thumb"
+               onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
+          <div class="min-w-0">
+            <div class="d-flex flex-wrap align-items-center gap-1">
+              <span class="cat-badge" style="--cat-color:${escapeHtml(d.ColorHex)}; --cat-bg:${escapeHtml(d.BadgeBgHex)};">
+                ${escapeHtml(d.CategoryName)}
+              </span>
+              <strong>${escapeHtml(d.ActivityName || 'กิจกรรม')}</strong>
+            </div>
+            <small>${escapeHtml(d.DateTime)}${d.GrantedBy ? ' · โดย ' + escapeHtml(d.GrantedBy) : ''}</small>
+          </div>
+        </div>
+        <b class="flex-shrink-0">+${Number(d.StampAmount)}</b>
+      </li>`;
+  }).join('') || '<li class="text-muted">ไม่พบประวัติแสตมป์ที่ตรงกับเงื่อนไข</li>';
+}
+
+function buildStampbookPages() {
+  const filtered = getFilteredStampEntries();
+  const pages = [{ type: 'cover' }, { type: 'summary' }];
+
+  if (!filtered.length) {
     pages.push({ type: 'empty' });
   } else {
-    const totalStampPages = Math.ceil(stampHistoryCache.length / STAMPS_PER_BOOK_PAGE);
+    const totalStampPages = Math.ceil(filtered.length / STAMPS_PER_BOOK_PAGE);
     for (let p = 0; p < totalStampPages; p++) {
       pages.push({
         type: 'stamps',
         pageNumber: p + 1,
-        items: stampHistoryCache.slice(p * STAMPS_PER_BOOK_PAGE, p * STAMPS_PER_BOOK_PAGE + STAMPS_PER_BOOK_PAGE)
+        items: filtered.slice(p * STAMPS_PER_BOOK_PAGE, p * STAMPS_PER_BOOK_PAGE + STAMPS_PER_BOOK_PAGE)
       });
     }
   }
@@ -291,6 +322,16 @@ function renderStampbook() {
   const prevBtn = document.getElementById('prevPageBtn');
   const nextBtn = document.getElementById('nextPageBtn');
   const spreadEl = document.querySelector('.stampbook-spread');
+  const countEl = document.getElementById('stampbookFilterCount');
+
+  const filtered = getFilteredStampEntries();
+  if (countEl) {
+    const totalPages = filtered.length ? Math.ceil(filtered.length / STAMPS_PER_BOOK_PAGE) : 0;
+    const label = activeCategoryFilter === 'ALL'
+      ? 'ทุกหมวดหมู่'
+      : getCategoryMeta(activeCategoryFilter, categoriesCache).CategoryName;
+    countEl.textContent = totalPages ? `${label}: ${filtered.length} ดวง (${totalPages} หน้า)` : `${label}: 0 ดวง`;
+  }
 
   stampbookPages = buildStampbookPages();
   const mobileSingle = isMobileSingle();
@@ -330,7 +371,7 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
   if (!page) {
     headerEl.textContent = '';
     container.className = 'stampbook-grid is-cover';
-    container.innerHTML = `<i class="fa-solid fa-book stampbook-cover-icon" style="opacity:.35"></i>`;
+    container.innerHTML = '<i class="fa-solid fa-book stampbook-cover-icon" style="opacity:.35"></i>';
     return;
   }
 
@@ -340,14 +381,40 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
     const stamps = employeeCache ? (employeeCache.TotalStamps || 0) : 0;
     const name = employeeCache ? (employeeCache.FullName || '') : '';
     const coverHint = singleMode
-      ? 'แตะ "แผ่นถัดไป" เพื่อดูแสตมป์ที่สะสมไว้ →'
-      : (side === 'left' ? 'พลิกดูแสตมป์ทั้งหมดที่สะสมไว้ →' : '← กลับไปหน้าแรก');
+      ? 'แตะ "แผ่นถัดไป" เพื่อดูสรุปและแสตมป์ที่สะสมไว้ →'
+      : (side === 'left' ? 'พลิกดูสรุปและแสตมป์ทั้งหมดที่สะสมไว้ →' : '← กลับไปหน้าแรก');
     container.innerHTML = `
-      <i class="fa-solid fa-snowflake stampbook-cover-icon"></i>
+      <img src="images/stamps/stamp-hr.png" alt="ทาคุจัง" class="cover-mascot-img"
+           onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
       <div class="stampbook-cover-title">สมุดสะสมแสตมป์</div>
       <div class="stampbook-cover-name">${escapeHtml(name)}</div>
-      <div class="stampbook-cover-count"><i class="fa-solid fa-stamp"></i> ${stamps} แสตมป์สะสม</div>
+      <div class="stampbook-cover-count"><i class="fa-solid fa-stamp"></i> ${stamps} แสตมป์คงเหลือ</div>
       <div class="stampbook-cover-hint">${coverHint}</div>
+    `;
+    return;
+  }
+
+  if (page.type === 'summary') {
+    headerEl.textContent = 'สรุปการสะสม';
+    container.className = 'stampbook-grid is-summary';
+    const items = categorySummaryCache.length ? categorySummaryCache : categoriesCache.map(c => ({ ...c, stamps: 0, activities: 0 }));
+    const earnedTotal = stampbookEntries.length;
+    container.innerHTML = `
+      <div class="book-summary-head">
+        <span>สะสมทั้งหมด <strong>${earnedTotal}</strong> ดวง</span>
+        <span>${stampGrantEntries.length} กิจกรรม</span>
+      </div>
+      <div class="book-summary-list">
+        ${items.map(c => {
+          const imgSrc = resolveStampImage(c.StampImage, c.CategoryID, categoriesCache);
+          return `
+            <div class="book-summary-row" style="--cat-color:${escapeHtml(c.ColorHex)}; --cat-bg:${escapeHtml(c.BadgeBgHex)};">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(c.CategoryName)}" onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
+              <span class="bsr-name">${escapeHtml(c.CategoryName)}</span>
+              <span class="bsr-val">${Number(c.stamps) || 0} ดวง</span>
+            </div>`;
+        }).join('')}
+      </div>
     `;
     return;
   }
@@ -356,9 +423,10 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
     headerEl.textContent = 'ปกหลัง';
     container.className = 'stampbook-grid is-cover';
     container.innerHTML = `
-      <i class="fa-solid fa-stamp stampbook-cover-icon"></i>
+      <img src="images/stamps/stamp-welfare.png" alt="ทาคุจัง" class="cover-mascot-img"
+           onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
       <div class="stampbook-cover-title" style="font-size:1rem;">สะสมแสตมป์ต่อไปเรื่อยๆ</div>
-      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมเพิ่มเพื่อเปิดหน้าใหม่ในสมุดของคุณ ✨</div>
+      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมทั้ง 5 หมวดเพื่อปลดล็อกระดับใหม่และแลกรางวัลพิเศษ</div>
     `;
     return;
   }
@@ -367,9 +435,9 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
     headerEl.textContent = 'หน้า 1';
     container.className = 'stampbook-grid is-cover';
     container.innerHTML = `
-      <i class="fa-solid fa-feather-pointed stampbook-cover-icon"></i>
-      <div class="stampbook-cover-title" style="font-size:1rem;">ยังไม่มีแสตมป์</div>
-      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมของบริษัทเพื่อเริ่มสะสมแสตมป์!</div>
+      <i class="fa-solid fa-stamp stampbook-cover-icon" style="opacity:.45"></i>
+      <div class="stampbook-cover-title" style="font-size:1rem;">ยังไม่มีแสตมป์ในหมวดนี้</div>
+      <div class="stampbook-cover-hint">เข้าร่วมกิจกรรมของบริษัทเพื่อสะสมแสตมป์ทาคุจัง!</div>
     `;
     return;
   }
@@ -387,21 +455,28 @@ function renderBookPage(container, headerEl, page, side, singleMode) {
 function stampCardHtml(item, tone) {
   const amount = item.StampAmount || 1;
   const activity = item.ActivityName || 'กิจกรรม';
-  const date = item.DateTime;
-  const icon = STAMP_IMAGE_DEFAULT;
+  const date = String(item.DateTime || '').slice(0, 10);
+  const imgSrc = resolveStampImage(item.StampImage, item.CategoryID, categoriesCache);
+  const idx = stampbookEntries.indexOf(item);
+  const usedBadge = item.used ? '<span class="stamp-used-pill">ใช้แล้ว</span>' : '';
 
   return `
-    <div class="postage-stamp ${tone}${item.used ? ' is-used' : ''}">
+    <button type="button"
+            class="postage-stamp ${tone}${item.used ? ' is-used' : ''}"
+            data-stamp-idx="${idx}"
+            style="--cat-color:${escapeHtml(item.ColorHex || '#1C6FB0')}; --cat-bg:${escapeHtml(item.BadgeBgHex || '#E0F2FE')};"
+            title="${escapeHtml(item.CategoryName + ' — ' + activity)}">
       ${amount > 1 ? `<div class="postage-stamp-value">+${amount}</div>` : ''}
+      ${usedBadge}
       <div class="postage-stamp-inner">
         <div class="postage-stamp-icon">
-          <img src="${icon}" alt="stamp"
-               onerror="this.replaceWith(Object.assign(document.createElement('i'), {className:'fa-solid fa-stamp', style:'font-size:0.9rem;color:var(--gold)'}))">
+          <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.CategoryName)}"
+               onerror="this.src='${STAMP_IMAGE_DEFAULT}'">
         </div>
-        <div class="postage-stamp-caption" title="${escapeHtml(activity)}">${escapeHtml(activity)}</div>
-        <div class="postage-stamp-date">${escapeHtml(String(displayDate(date)).slice(0, 10))}</div>
+        <div class="postage-stamp-caption">${escapeHtml(activity)}</div>
+        <div class="postage-stamp-date">${escapeHtml(date)}</div>
       </div>
-    </div>`;
+    </button>`;
 }
 
 function emptyStampCardHtml() {
@@ -410,6 +485,34 @@ function emptyStampCardHtml() {
       <i class="fa-regular fa-square"></i>
       <span>ว่าง</span>
     </div>`;
+}
+
+function openStampDetailModal(idx) {
+  const item = stampbookEntries[idx];
+  if (!item) return;
+  const imgSrc = resolveStampImage(item.StampImage, item.CategoryID, categoriesCache);
+  const batchNote = item.grantTotal > 1
+    ? ` (ดวงที่ ${item.stampIndexInGrant}/${item.grantTotal} จากกิจกรรมนี้)`
+    : '';
+  document.getElementById('stampDetailBody').innerHTML = `
+    <div class="text-center mb-3">
+      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.CategoryName)}" style="width:128px;height:128px;object-fit:contain;">
+    </div>
+    <div class="text-center mb-2">
+      <span class="cat-badge" style="--cat-color:${escapeHtml(item.ColorHex)}; --cat-bg:${escapeHtml(item.BadgeBgHex)};">
+        <i class="fa-solid ${escapeHtml(item.IconClass || 'fa-stamp')}"></i> ${escapeHtml(item.CategoryName)}
+      </span>
+    </div>
+    <h5 class="text-center mb-3">${escapeHtml(item.ActivityName || 'กิจกรรม')}</h5>
+    <dl class="row small mb-0">
+      <dt class="col-5 text-muted-light">มูลค่าแสตมป์</dt><dd class="col-7 fw-bold">1 ดวง${escapeHtml(batchNote)}</dd>
+      <dt class="col-5 text-muted-light">สถานะ</dt><dd class="col-7">${item.used ? '<span class="badge badge-status-rejected">ใช้แลกรางวัลแล้ว</span>' : '<span class="badge badge-status-active">ยังไม่ได้ใช้</span>'}</dd>
+      <dt class="col-5 text-muted-light">วันที่ได้รับ</dt><dd class="col-7">${escapeHtml(item.DateTime || '—')}</dd>
+      <dt class="col-5 text-muted-light">ผู้มอบแสตมป์</dt><dd class="col-7">${escapeHtml(item.GrantedBy || '—')}</dd>
+      <dt class="col-5 text-muted-light">หมายเหตุ</dt><dd class="col-7">${escapeHtml(item.Remark || '—')}</dd>
+    </dl>
+  `;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('stampDetailModal')).show();
 }
 
 function goToSpread(delta) {
@@ -439,7 +542,6 @@ function playPageFlip(direction, newIndex) {
   spreadIndex = newIndex;
   renderStampbook();
 
-  // หน้าหน้า/หลังของแผ่นที่พลิก และหน้าที่ยังต้องค้างของเดิมไว้ใต้แผ่น
   let front, back = '';
   if (single) {
     front = forward ? oldRight : right.innerHTML;
@@ -479,7 +581,7 @@ function playPageFlip(direction, newIndex) {
     renderStampbook();
   };
   const anim = leaf.animate(frames, {
-    duration: single ? 600 : 900,
+    duration: single ? 550 : 850,
     easing: 'cubic-bezier(.4, .05, .25, 1)',
     fill: 'forwards'
   });
@@ -489,6 +591,7 @@ function playPageFlip(direction, newIndex) {
 
 function enableSwipe() {
   const spread = document.querySelector('.stampbook-spread');
+  if (!spread) return;
   let x = 0, y = 0;
   spread.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
   spread.addEventListener('touchend', e => {
@@ -496,6 +599,103 @@ function enableSwipe() {
     const dy = e.changedTouches[0].clientY - y;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goToSpread(dx < 0 ? 1 : -1);
   }, { passive: true });
+}
+
+function renderRewards() {
+  const grid = document.getElementById('rewardsGrid');
+  const employeeStamps = employeeCache ? (employeeCache.TotalStamps || 0) : 0;
+  let active = rewardsCache.filter(r => r.Status === 'Active');
+
+  if (activeRewardFilter === 'available') {
+    active = active.filter(r => (r.RemainingQuantity || 0) > 0 && employeeStamps >= (r.RequiredStamps || 0));
+  }
+
+  if (active.length === 0) {
+    grid.innerHTML = `<div class="text-center text-muted-light py-4 w-100">${activeRewardFilter === 'available' ? 'ยังไม่มีรางวัลที่แลกได้ในตอนนี้' : 'ยังไม่มีรางวัลในขณะนี้'}</div>`;
+    return;
+  }
+
+  grid.innerHTML = active.map(r => {
+    const id = r.RewardID;
+    const name = r.RewardName;
+    const desc = r.Description || '';
+    const cost = r.RequiredStamps || 0;
+    const qty = r.RemainingQuantity || 0;
+    const img = resolveRewardImage(r.RewardImage);
+    const canRedeem = employeeStamps >= cost && qty > 0;
+
+    return `
+    <div class="col-md-6 col-lg-4 col-xxl-3">
+      <div class="reward-card">
+        <div class="reward-image">
+          <img src="${escapeHtml(img)}" alt="${escapeHtml(name)}"
+               onerror="this.src='${REWARD_PLACEHOLDER_IMG}'">
+        </div>
+        <div class="reward-body">
+          <h5 class="font-heading" style="color:var(--primary-blue)">${escapeHtml(name)}</h5>
+          <p class="small text-muted-light flex-grow-1">${escapeHtml(desc)}</p>
+          <div class="d-flex flex-wrap gap-1 justify-content-between align-items-center mb-2">
+            <span class="reward-req"><i class="fa-solid fa-stamp"></i> ${cost} แสตมป์</span>
+            <span class="small text-muted-light">เหลือ ${qty} ชิ้น${r.EndDate ? ' (ถึง ' + escapeHtml(r.EndDate.split('-').reverse().join('/')) + ')' : ''}</span>
+          </div>
+          <button type="button" class="btn btn-magic-gold w-100 redeem-trigger-btn"
+            data-reward-id="${escapeHtml(id)}"
+            ${!canRedeem ? 'disabled' : ''}>
+            ${qty <= 0 ? 'ของหมด' : (employeeStamps < cost ? 'แสตมป์ไม่พอ' : 'แลกรางวัลนี้')}
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRedemptionHistory() {
+  const box = document.getElementById('redemptionHistoryList');
+
+  if (!redemptionHistoryCache || redemptionHistoryCache.length === 0) {
+    box.innerHTML = '<tr><td colspan="6" class="text-center text-muted-light py-4">ยังไม่มีการแลกรางวัล</td></tr>';
+    return;
+  }
+
+  const statusClass = s => {
+    const status = (s || '').toLowerCase();
+    if (status === 'approved') return 'badge-status-active';
+    if (status === 'rejected') return 'badge-status-rejected';
+    return 'badge-status-pending';
+  };
+
+  const statusLabel = s => {
+    const status = (s || '').toLowerCase();
+    if (status === 'approved') return 'อนุมัติแล้ว';
+    if (status === 'rejected') return 'ถูกปฏิเสธ';
+    return 'รอดำเนินการ';
+  };
+
+  box.innerHTML = redemptionHistoryCache.map(r => {
+    const reward = rewardsCache.find(x => String(x.RewardID) === String(r.RewardID));
+    const imgSrc = resolveRewardImage(r.RewardImage || (reward ? reward.RewardImage : ''));
+    const usedStamps = r.UsedStamps || 0;
+    const isApproved = (r.ApprovalStatus || '').toLowerCase() === 'approved';
+    const code = isApproved ? (r.RedemptionCode || '') : '';
+
+    return `
+    <tr>
+      <td>
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.RewardName || 'reward')}"
+             style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:var(--sky-1);padding:3px;"
+             onerror="this.src='${REWARD_PLACEHOLDER_IMG}'">
+      </td>
+      <td class="fw-bold" style="color:var(--primary-blue)">${escapeHtml(r.RewardName || 'รางวัล')}</td>
+      <td class="small text-muted-light">${escapeHtml(r.RedemptionDate || '')}</td>
+      <td>${usedStamps}</td>
+      <td><span class="badge ${statusClass(r.ApprovalStatus)}">${statusLabel(r.ApprovalStatus)}</span></td>
+      <td>
+        ${code
+          ? `<div class="d-inline-flex align-items-center gap-2"><code>${escapeHtml(code)}</code><button type="button" class="btn btn-sm btn-outline-primary copy-code-btn" data-code="${escapeHtml(code)}" aria-label="คัดลอกรหัสของแลก" title="คัดลอกรหัส"><i class="fa-regular fa-copy"></i></button></div>`
+          : '<span class="text-muted-light">—</span>'}
+      </td>
+    </tr>`;
+  }).join('');
 }
 
 function openRedeemModal(rewardId) {
@@ -510,36 +710,31 @@ function openRedeemModal(rewardId) {
   const body = document.getElementById('redeemModalBody');
 
   if (qty <= 0) {
-    body.innerHTML = `<div class="alert alert-warning mb-0">รางวัลนี้หมดแล้ว!</div>`;
+    body.innerHTML = '<div class="alert alert-warning mb-0">รางวัลนี้หมดแล้ว!</div>';
     document.getElementById('confirmRedeemBtn').disabled = true;
   } else if (stamps < cost) {
     body.innerHTML = `
       <div class="alert alert-warning mb-0">
-        แสตมป์ของคุณไม่เพียงพอสำหรับรางวัลนี้
-        (ต้องการ ${cost} มีอยู่ ${stamps})
-      </div>
-    `;
+        แสตมป์ของคุณไม่เพียงพอสำหรับรางวัลนี้ (ต้องการ ${cost} มีอยู่ ${stamps})
+      </div>`;
     document.getElementById('confirmRedeemBtn').disabled = true;
   } else {
     const name = reward.RewardName || 'รางวัล';
+    const imgSrc = resolveRewardImage(reward.RewardImage);
     body.innerHTML = `
       <div class="text-center mb-3">
-        <div style="font-size:3rem; color:var(--primary-blue);">
-          <img src="${resolveRewardImage(reward.RewardImage)}"
-               style="width:80px;height:80px;object-fit:contain;border-radius:10px;background:var(--sky-1);padding:8px;"
-               onerror="this.style.display='none'">
-        </div>
-        <h5>${escapeHtml(name)}</h5>
+        <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(name)}"
+             style="width:88px;height:88px;object-fit:contain;border-radius:10px;background:var(--sky-1);padding:8px;"
+             onerror="this.src='${REWARD_PLACEHOLDER_IMG}'">
+        <h5 class="mt-2">${escapeHtml(name)}</h5>
         <p class="text-muted-light">${escapeHtml(reward.Description || '')}</p>
       </div>
       <div class="alert alert-info">
-        <i class="fa-regular fa-stamp"></i> ต้องใช้ ${cost} แสตมป์
+        <i class="fa-solid fa-stamp me-1"></i> ต้องใช้ ${cost} แสตมป์
       </div>
-      <p class="small text-muted-light">
-        คุณมี <strong>${stamps}</strong> แสตมป์
-        (เหลือหลังแลก: <strong>${stamps - cost}</strong>)
-      </p>
-    `;
+      <p class="small text-muted-light mb-0">
+        คุณมี <strong>${stamps}</strong> แสตมป์ (เหลือหลังแลก: <strong>${stamps - cost}</strong>)
+      </p>`;
     document.getElementById('confirmRedeemBtn').disabled = false;
   }
 
@@ -548,7 +743,7 @@ function openRedeemModal(rewardId) {
 
 async function doRedeem() {
   if (!pendingRewardId) return;
-  const modal = bootstrap.Modal.getInstance(document.getElementById('redeemModal'));
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('redeemModal'));
   const confirmBtn = document.getElementById('confirmRedeemBtn');
   confirmBtn.disabled = true;
   showLoading('กำลังบันทึกการแลกรางวัล...');
@@ -558,13 +753,11 @@ async function doRedeem() {
     await API.redeemReward(session.employeeId, pendingRewardId);
     redeemed = true;
     modal.hide();
-    await loadProfile();
-    await loadRewards();
-    await Promise.all([loadStampHistory(), loadRedemptionHistory(), loadDashboard()]);
-    showAlert('pageContent', 'แลกรางวัลสำเร็จ กรุณารอ HR อนุมัติ', 'success');
+    await loadAllEmployeeData();
+    toast('แลกรางวัลสำเร็จ กรุณารอ HR อนุมัติ', 'success');
   } catch (err) {
     modal.hide();
-    showAlert('pageContent', redeemed
+    toast(redeemed
       ? 'แลกรางวัลสำเร็จแล้ว แต่โหลดข้อมูลใหม่ไม่ได้ กรุณารีเฟรชหน้า ไม่ต้องกดแลกซ้ำ'
       : err.message, redeemed ? 'warning' : 'danger');
   } finally {
@@ -579,63 +772,86 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('welcomeName').textContent = 'สวัสดี, ' + (session.name || 'พนักงาน');
 
-  const field = document.getElementById('sparkleField');
-  if (field) {
-    for (let i = 0; i < 20; i++) {
-      const s = document.createElement('div');
-      s.className = 'sparkle';
-      s.style.left = Math.random() * 100 + '%';
-      s.style.top = Math.random() * 100 + '%';
-      s.style.animationDelay = (Math.random() * 3) + 's';
-      field.appendChild(s);
-    }
-  }
-
   enhanceTable('redemptionHistoryList', { tools: false });
   document.body.classList.add('is-loading');
 
   try {
-    await loadProfile();
-    await loadRewards();
-    await Promise.all([
-      loadStampHistory(),
-      loadRedemptionHistory(),
-      loadDashboard()
-    ]);
+    await loadAllEmployeeData();
   } catch (err) {
-    console.error('Error loading data:', err);
-    showAlert('pageContent', err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'danger');
+    console.error('Error loading employee data:', err);
+    toast(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'danger');
   } finally {
     document.body.classList.remove('is-loading');
   }
 
-  // Event listeners
-  document.getElementById('confirmRedeemBtn').addEventListener('click', doRedeem);
-  document.getElementById('prevPageBtn').addEventListener('click', () => goToSpread(-1));
-  document.getElementById('nextPageBtn').addEventListener('click', () => goToSpread(1));
+  // Event bindings & delegation
+  document.getElementById('categorySummaryRow')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-category-id]');
+    if (!btn) return;
+    const cid = btn.dataset.categoryId;
+    setCategoryFilter(activeCategoryFilter === cid ? 'ALL' : cid);
+    document.getElementById('stampbook')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
-  const leftPageEl = document.querySelector('.stampbook-page-left');
-  const rightPageEl = document.querySelector('.stampbook-page-right');
-  if (leftPageEl) {
-    leftPageEl.addEventListener('click', (e) => {
-      if (e.target.closest('button, a, .postage-stamp')) return;
-      if (!isFlipping && spreadIndex > 0) goToSpread(-1);
+  document.getElementById('stampbookFilterBar')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-category-id]');
+    if (!btn) return;
+    setCategoryFilter(btn.dataset.categoryId);
+  });
+
+  document.getElementById('historySearchInput')?.addEventListener('input', renderStampHistoryList);
+  document.getElementById('historyCategorySelect')?.addEventListener('change', renderStampHistoryList);
+
+  document.getElementById('rewardFilterGroup')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    activeRewardFilter = btn.dataset.filter;
+    document.querySelectorAll('#rewardFilterGroup .btn').forEach(b => {
+      const on = b.dataset.filter === activeRewardFilter;
+      b.classList.toggle('btn-magic-gold', on);
+      b.classList.toggle('btn-magic-outline', !on);
     });
-  }
-  if (rightPageEl) {
-    rightPageEl.addEventListener('click', (e) => {
-      if (e.target.closest('button, a, .postage-stamp')) return;
-      if (!isFlipping && spreadIndex < totalSpreadsCache - 1) goToSpread(1);
-    });
-  }
+    renderRewards();
+  });
+
+  document.getElementById('rewardsGrid')?.addEventListener('click', e => {
+    const btn = e.target.closest('.redeem-trigger-btn');
+    if (btn && !btn.disabled) openRedeemModal(btn.dataset.rewardId);
+  });
+
+  document.getElementById('redemptionHistoryList')?.addEventListener('click', async e => {
+    const btn = e.target.closest('.copy-code-btn');
+    if (!btn) return;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.code || '');
+      toast('คัดลอกรหัสของแลกแล้ว', 'success');
+    } catch (err) {
+      toast('คัดลอกไม่สำเร็จ กรุณาคัดลอกรหัสด้วยตนเอง', 'warning');
+    }
+  });
+
+  document.getElementById('stampbookSpread')?.addEventListener('click', e => {
+    const stampBtn = e.target.closest('[data-stamp-idx]');
+    if (stampBtn) {
+      openStampDetailModal(Number(stampBtn.dataset.stampIdx));
+      return;
+    }
+    if (e.target.closest('button, a')) return;
+    const leftSide = e.target.closest('.stampbook-page-left');
+    const rightSide = e.target.closest('.stampbook-page-right');
+    if (leftSide && !isFlipping && spreadIndex > 0) goToSpread(-1);
+    if (rightSide && !isFlipping && spreadIndex < totalSpreadsCache - 1) goToSpread(1);
+  });
+
+  document.getElementById('confirmRedeemBtn')?.addEventListener('click', doRedeem);
+  document.getElementById('prevPageBtn')?.addEventListener('click', () => goToSpread(-1));
+  document.getElementById('nextPageBtn')?.addEventListener('click', () => goToSpread(1));
 
   enableSwipe();
-  updateStackedLayout();
   lastMobileSingleState = isMobileSingle();
 
   let resizeDebounce;
   window.addEventListener('resize', () => {
-    updateStackedLayout();
     clearTimeout(resizeDebounce);
     resizeDebounce = setTimeout(() => {
       const nowSingle = isMobileSingle();

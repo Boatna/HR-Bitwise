@@ -3,34 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ระบบสะสมแสตมป์พนักงาน</title>
+<title>เข้าสู่ระบบ | ระบบสะสมแสตมป์พนักงาน</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="sparkle-field" id="sparkleField"></div>
-
   <div class="stamp-login-stage">
     <div class="stamp-login-shell">
 
-      <!-- LEFT: explains the concept in plain terms -->
+      <!-- LEFT: explains the concept & showcases Takujang stamps -->
       <div class="stamp-login-info">
-        <div class="eyebrow">ระบบสะสมแสตมป์พนักงาน</div>
-        <h1>สมุดสะสมแสตมป์</h1>
+        <div class="eyebrow">BITWISE GROUP · DIGITAL PASSPORT</div>
+        <h1>สมุดสะสมแสตมป์ทาคุจัง</h1>
         <p class="lead-text">
-          สมุดสะสมแสตมป์ดิจิทัลสำหรับพนักงาน — ทุกครั้งที่เข้าร่วมกิจกรรมของบริษัท
-          หรือได้รับรางวัลพิเศษ คุณจะได้แสตมป์เก็บไว้ในสมุดเล่มนี้
+          สมุดสะสมแสตมป์ดิจิทัลสำหรับพนักงาน — ทุกครั้งที่เข้าร่วมกิจกรรมองค์กรทั้ง 5 หมวด
+          คุณจะได้รับแสตมป์ทาคุจังเก็บไว้ในสมุดและแลกของรางวัลพิเศษได้ทันที
         </p>
 
         <ol class="how-it-works">
           <li>
             <span class="step-num">1</span>
-            <span class="step-text"><strong>เข้าร่วมกิจกรรม</strong> หรือได้รับรางวัลจากบริษัท</span>
+            <span class="step-text"><strong>เข้าร่วมกิจกรรม</strong> 5ส., Kaizen, สวัสดิการ, HR หรือ Safety</span>
           </li>
           <li>
             <span class="step-num">2</span>
-            <span class="step-text"><strong>รับแสตมป์</strong> เก็บสะสมไว้ในสมุดของคุณ</span>
+            <span class="step-text"><strong>รับแสตมป์ทาคุจัง</strong> สะสมแยกหมวดในสมุดส่วนตัว</span>
           </li>
           <li>
             <span class="step-num">3</span>
@@ -38,17 +36,12 @@
           </li>
         </ol>
 
-        <div class="stamp-pin" aria-hidden="true">
-          <div class="postage-stamp">
-            <div class="postage-stamp-value">+1</div>
-            <div class="postage-stamp-inner">
-              <div class="postage-stamp-icon">
-                <img src="images/stamps/stamp.png" alt=""
-                     onerror="this.replaceWith(Object.assign(document.createElement('i'), {className:'fa-solid fa-stamp', style:'font-size:0.9rem;color:var(--gold)'}))">
-              </div>
-              <div class="postage-stamp-caption">กิจกรรม</div>
-            </div>
-          </div>
+        <div class="login-stamp-showcase" aria-label="ตัวอย่างแสตมป์ 5 หมวดหมู่">
+          <div class="showcase-stamp-item"><img src="images/stamps/stamp-5s.png" alt="แสตมป์ 5ส."><span>5ส.</span></div>
+          <div class="showcase-stamp-item"><img src="images/stamps/stamp-kaizen.png" alt="แสตมป์ Kaizen"><span>Kaizen</span></div>
+          <div class="showcase-stamp-item"><img src="images/stamps/stamp-welfare.png" alt="แสตมป์ สวัสดิการ"><span>สวัสดิการ</span></div>
+          <div class="showcase-stamp-item"><img src="images/stamps/stamp-hr.png" alt="แสตมป์ HR"><span>HR</span></div>
+          <div class="showcase-stamp-item"><img src="images/stamps/stamp-safety.png" alt="แสตมป์ Safety"><span>Safety</span></div>
         </div>
       </div>
 
@@ -58,7 +51,9 @@
           <img src="images/logo-bitwise.png" alt="Bitwise Group" class="login-logo">
         </div>
 
-        <div class="role-toggle btn-group" role="group">
+        <div id="authNoticeBox"></div>
+
+        <div class="role-toggle btn-group" role="group" aria-label="เลือกประเภทผู้ใช้งาน">
           <button type="button" id="roleEmployeeBtn" class="btn btn-magic-gold"><i class="fa-solid fa-user"></i> พนักงาน</button>
           <button type="button" id="roleManagerBtn" class="btn btn-magic-outline"><i class="fa-solid fa-user-tie"></i> ผู้ดูแล / HR</button>
         </div>
@@ -67,41 +62,47 @@
         <form id="employeeLoginForm">
           <div class="mb-3 text-start">
             <label class="form-label fw-bold" for="employeeIdInput">รหัสพนักงาน</label>
-            <input type="text" class="form-control form-control-magic" id="employeeIdInput" autocomplete="off" placeholder="กรุณาใส่รหัสพนักงานของตัวเอง" required>
+            <input type="text" class="form-control form-control-magic" id="employeeIdInput" autocomplete="username" placeholder="กรุณาใส่รหัสพนักงาน" required>
           </div>
-          <button type="submit" class="btn btn-magic-gold w-100 py-2"><i class="fa-solid fa-book-open"></i> เปิดสมุดแสตมป์ของฉัน</button>
+          <div class="mb-3 text-start">
+            <label class="form-label fw-bold" for="employeePinInput">รหัส PIN</label>
+            <div class="input-group">
+              <input type="password" class="form-control form-control-magic" id="employeePinInput" inputmode="numeric" autocomplete="current-password" placeholder="กรุณาใส่รหัส PIN" required>
+              <button type="button" class="btn btn-magic-outline toggle-pin-btn" data-target="employeePinInput" aria-label="แสดงหรือซ่อน PIN">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+            <div class="form-text">หากยังไม่มี PIN กรุณาติดต่อเจ้าหน้าที่ HR เพื่อตั้งรหัส PIN</div>
+          </div>
+          <button type="submit" class="btn btn-magic-gold w-100 py-2"><i class="fa-solid fa-book-open me-1"></i> เปิดสมุดแสตมป์ของฉัน</button>
         </form>
 
         <div id="managerAlertBox"></div>
         <form id="managerLoginForm" class="d-none">
           <div class="mb-3 text-start">
-            <label class="form-label fw-bold" for="managerIdInput">รหัสผู้ดูแล (Manager/HR ID)</label>
-            <input type="text" class="form-control form-control-magic" id="managerIdInput" placeholder="กรุณาใส่รหัสพนักงานของตัวเอง" required>
+            <label class="form-label fw-bold" for="managerIdInput">รหัสผู้ดูแล (Manager / HR ID)</label>
+            <input type="text" class="form-control form-control-magic" id="managerIdInput" autocomplete="username" placeholder="กรุณาใส่รหัสผู้ดูแล" required>
           </div>
           <div class="mb-3 text-start">
-            <label class="form-label fw-bold" for="managerPinInput">PIN</label>
-            <input type="password" class="form-control form-control-magic" id="managerPinInput" inputmode="numeric" autocomplete="current-password" placeholder="รหัส PIN 6 หลัก" required>
+            <label class="form-label fw-bold" for="managerPinInput">รหัส PIN</label>
+            <div class="input-group">
+              <input type="password" class="form-control form-control-magic" id="managerPinInput" inputmode="numeric" autocomplete="current-password" placeholder="รหัส PIN ผู้ดูแล" required>
+              <button type="button" class="btn btn-magic-outline toggle-pin-btn" data-target="managerPinInput" aria-label="แสดงหรือซ่อน PIN">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
           </div>
-          <button type="submit" class="btn btn-purple w-100 py-2"><i class="fa-solid fa-shield-halved"></i> เข้าสู่ระบบผู้ดูแล</button>
+          <button type="submit" class="btn btn-purple w-100 py-2"><i class="fa-solid fa-shield-halved me-1"></i> เข้าสู่ระบบผู้ดูแล</button>
         </form>
 
-        <p class="mt-4 mb-0 text-muted small text-center">ระบบสมุดพกสะสมแสตมป์ดิจิตอลสำหรับพนักงาน</p>
+        <p class="mt-4 mb-0 text-muted small text-center">ระบบสมุดสะสมแสตมป์ดิจิทัลสำหรับพนักงาน · Bitwise Group</p>
       </div>
 
     </div>
   </div>
 
-  <script>
-    const field = document.getElementById('sparkleField');
-    for (let i = 0; i < 28; i++) {
-      const s = document.createElement('div');
-      s.className = 'sparkle';
-      s.style.left = Math.random() * 100 + '%';
-      s.style.top = Math.random() * 100 + '%';
-      s.style.animationDelay = (Math.random() * 3) + 's';
-      field.appendChild(s);
-    }
-  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
 </body>

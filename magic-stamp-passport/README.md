@@ -45,31 +45,40 @@ in Google Sheets) and confirm it has these five tabs with these exact header row
 text must match exactly.
 
 ### Sheet: `Employee`
-| รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | ตำแหน่ง | Plant | คำนำหน้า | ชื่อ | นามสกุล |
-|---|---|---|---|---|---|---|---|
+| รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | ตำแหน่ง | Plant | คำนำหน้า | ชื่อ | นามสกุล | PINHash | PINSalt | ActiveStatus |
+|---|---|---|---|---|---|---|---|---|---|---|
 
 > Total stamps are **not** stored here — they're computed live from the `Data` sheet so
 > the number is always accurate even if someone edits history rows by hand.
+> Employee login requires a PIN verified via `PINHash` + `PINSalt` (run `migratePinsToHash()` or `initializeEmployeePinsFromIdSuffix(4)` in Apps Script after deploying).
 
 ### Sheet: `Managers`
-| รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | PIN | ตำแหน่ง | Plant | คำนำหน้า | ชื่อ | นามสกุล | ApproverType | Email |
-|---|---|---|---|---|---|---|---|---|---|---|
+| รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | PIN | ตำแหน่ง | Plant | คำนำหน้า | ชื่อ | นามสกุล | ApproverType | Email | ActiveStatus | PINHash | PINSalt |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
-- `PIN` is the manager's sign-in PIN (kept as a plain sheet value — see **Security
-  Recommendations** below for hardening options).
-- `ApproverType` should be `HR` or `Manager`. Both can grant stamps and approve
-  redemptions; the value is shown in the HR portal header for clarity and can be used to
-  gate future permission tiers.
-- Optional column `ActiveStatus` (`Active` / `Inactive`) can be added to disable an
-  account without deleting the row.
+- `ApproverType` should be `HR` or `Manager`:
+  - `HR`: Full admin access (grant stamps across all categories, manage categories/activities, manage rewards, approve/reject redemptions, reset employee PINs, view analytics).
+  - `Manager`: Can grant stamps across all 5 categories, search employees, and view/cancel their own grant history.
+- `ActiveStatus` (`Active` / `Inactive`) disables an account without deleting the row.
 
 ### Sheet: `Data` (stamp transaction ledger)
-| Timestamp | รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | กิจกรรม | จำนวนแสตมป์ | ผู้ให้แสตมป์ | รหัสผู้ให้ | หมายเหตุ |
-|---|---|---|---|---|---|---|---|---|
+| Timestamp | รหัสพนักงาน | ชื่อ-นามสกุล | แผนก | กิจกรรม | จำนวนแสตมป์ | ผู้ให้แสตมป์ | รหัสผู้ให้ | หมายเหตุ | CategoryID | CategoryName | ActivityID | StampImage | RequestID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
 Every stamp grant **and** every redemption appends a row here (redemptions are logged as
 a negative `จำนวนแสตมป์`), so this sheet is the single source of truth for an employee's
-balance and full history.
+balance and full history. Legacy rows without `CategoryID` are automatically mapped or
+fall back to `GENERAL` (`stamp.png`) without losing history.
+
+### Sheet: `Categories` (auto-created by `Code.gs`)
+| CategoryID | CategoryName | ColorName | ColorHex | BadgeBgHex | IconClass | StampImage | Description | SortOrder | Status |
+|---|---|---|---|---|---|---|---|---|---|
+
+Default 5 categories: `5S` (`stamp-5s.png`), `KAIZEN` (`stamp-kaizen.png`), `WELFARE` (`stamp-welfare.png`), `HR` (`stamp-hr.png`), `SAFETY` (`stamp-safety.png`).
+
+### Sheet: `Activities` & `AuditLog` (auto-created by `Code.gs`)
+- `Activities`: `ActivityID`, `ActivityName`, `CategoryID`, `DefaultStamps`, `Description`, `Status`, `CreatedBy`, `CreatedAt`
+- `AuditLog`: `LogID`, `Timestamp`, `ActorID`, `ActorRole`, `Action`, `TargetType`, `TargetID`, `DetailsJSON`, `Status`
 
 ### Sheet: `Rewards`
 | RewardID | ชื่อของรางวัล | แสตมป์ที่ใช้แลก | จำนวนคงเหลือ | สถานะ | รูปภาพ | คำอธิบาย | รหัสของรางวัล |
@@ -262,6 +271,11 @@ For questions about this system, contact your HR/IT administrator. This is an in
 employee engagement tool — please do not expose the Apps Script Web App URL publicly
 outside company channels.
 
-## Employee PIN
+## Employee PIN & Security Migration
 
-Add a `PIN` column (plain text format) to the `Employee` sheet. It is required to redeem rewards and view redemption codes. Employees without a PIN can only view their passport. This replaces the earlier note about Employee ID being the only credential. Redeploy a new Apps Script version after updating `Code.gs`.
+1. After pasting the updated `apps-script/Code.gs`, run `setupAllSheets()` in the Apps Script Editor (or click **✨ Magic Stamp Passport → สร้างชีตและหัวตารางทั้งหมด** on the Google Sheet menu after reloading) to auto-create any missing tabs, add missing headers non-destructively, and seed the 5 default categories.
+2. Run `migratePinsToHash()` once in the Apps Script Editor to hash existing plaintext PINs into `PINHash` + `PINSalt`.
+3. For employees who do not yet have a PIN, HR can set one via **ค้นหาพนักงาน → ตั้ง PIN** in `hr.html`, or run `initializeEmployeePinsFromIdSuffix(4)` in Apps Script to seed initial 4-digit PINs from the last 4 digits of their employee ID.
+4. Run `migrateLegacyCategories()` once to backfill `CategoryID` / `CategoryName` / `StampImage` on historical rows in `Data`.
+5. Optionally add a daily time-driven trigger for `backupSpreadsheetDaily` to save daily spreadsheet backups in Google Drive (`StampPassport-Backups`).
+6. Redeploy a new Apps Script Web App version after updating `Code.gs`.

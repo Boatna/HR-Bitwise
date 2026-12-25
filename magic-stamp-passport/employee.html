@@ -3,34 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ระบบสะสมแสตมป์พนักงาน</title>
+<title>สมุดสะสมแสตมป์ | Magic Stamp Passport</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="sparkle-field" id="sparkleField"></div>
   <div class="app-shell">
 
     <nav class="navbar navbar-expand navbar-magic px-3 px-md-4">
       <span class="navbar-brand d-flex align-items-center gap-2">
         <img src="images/logo-bitwise.png" alt="Bitwise Group" class="navbar-logo">
-        ระบบสะสมแสตมป์พนักงาน
+        <span>สมุดสะสมแสตมป์พนักงาน</span>
       </span>
       <div class="ms-auto d-flex align-items-center gap-3">
         <span class="text-muted-light small d-none d-sm-inline" id="welcomeName"></span>
-        <button class="btn btn-magic-outline btn-sm" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
+        <button type="button" class="btn btn-magic-outline btn-sm" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
       </div>
     </nav>
 
     <div class="container py-4" id="pageContent">
-
-      <!-- Profile + Passport -->
       <div class="passport-book mb-4" id="passportBook">
         <div class="passport-header d-flex flex-wrap align-items-center gap-3">
           <div class="seal"><img src="images/logo-bitwise.png" alt="Bitwise Group" class="seal-logo"></div>
           <div class="flex-grow-1">
-            <div class="eyebrow">Employee Passport</div>
+            <div class="eyebrow">Employee Digital Passport</div>
             <h2 class="mb-0" id="empName">กำลังโหลด...</h2>
             <div class="text-muted-light small" id="empMeta"></div>
           </div>
@@ -41,9 +38,9 @@
         <div class="p-4">
           <div class="d-flex flex-wrap gap-2 justify-content-between align-items-end mb-2">
             <div>
-              <div class="text-muted-light small fw-bold">แสตมป์สะสมทั้งหมด</div>
+              <div class="text-muted-light small fw-bold">แสตมป์คงเหลือพร้อมแลก</div>
               <div style="font-family:var(--font-heading); font-size:2.2rem; font-weight:700; color:var(--primary-blue);">
-                <span id="stampCount">0</span> <i class="fa-solid fa-stamp" style="color:var(--gold);"></i>
+                <span id="stampCount">0</span> <i class="fa-solid fa-stamp" style="color:var(--accent);"></i>
               </div>
             </div>
             <div class="text-end small text-muted-light" id="nextLevelHint"></div>
@@ -54,96 +51,112 @@
         </div>
       </div>
 
-      <!-- Dashboard stats -->
+      <!-- KPI Summary -->
       <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-4">
+        <div class="col-4">
           <div class="stat-tile">
             <div class="stat-value" id="statTotalStamps">0</div>
-            <div class="stat-label">แสตมป์ทั้งหมด</div>
+            <div class="stat-label">แสตมป์คงเหลือ</div>
           </div>
         </div>
-        <div class="col-12 col-sm-4">
+        <div class="col-4">
           <div class="stat-tile">
             <div class="stat-value" id="statActivities">0</div>
             <div class="stat-label">กิจกรรมที่ร่วม</div>
           </div>
         </div>
-        <div class="col-12 col-sm-4">
+        <div class="col-4">
           <div class="stat-tile">
             <div class="stat-value" id="statRedeemed">0</div>
-            <div class="stat-label">รางวัลที่แลกแล้ว</div>
+            <div class="stat-label">รางวัลที่แลก</div>
           </div>
         </div>
       </div>
 
-      <!-- ===== STAMPBOOK ===== -->
-      <div class="stampbook-title"><i class="fa-solid fa-stamp me-2"></i>สมุดสะสมแสตมป์ของฉัน</div>
+      <!-- 5-Category Summary Strip -->
+      <section class="card-magic mb-4 p-3" aria-label="สรุปแสตมป์แยกตามหมวดหมู่">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 mb-0 fw-bold" style="color:var(--primary-dark);">
+            <i class="fa-solid fa-layer-group me-2"></i>สรุปแสตมป์แยกตามหมวดหมู่
+          </h2>
+          <span class="small text-muted-light">แตะที่หมวดหมู่เพื่อกรองสมุดแสตมป์</span>
+        </div>
+        <div class="category-summary-grid" id="categorySummaryRow"></div>
+      </section>
+
+      <!-- Digital Stampbook -->
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="stampbook-title mb-0"><i class="fa-solid fa-book-open"></i>สมุดสะสมแสตมป์ของฉัน</div>
+        <div class="small text-muted-light fw-semibold" id="stampbookFilterCount"></div>
+      </div>
+      <div class="category-filter-bar mb-3" id="stampbookFilterBar" role="group" aria-label="ตัวกรองหมวดหมู่สมุดแสตมป์"></div>
+
       <div class="stampbook mb-4" id="stampbook">
         <div class="stampbook-spread" id="stampbookSpread">
-          <!-- Left Page -->
           <div class="stampbook-page stampbook-page-left" id="stampPageLeft">
             <div class="stampbook-page-header" id="stampPageLeftHeader">ปกหน้า</div>
-            <div class="stampbook-grid is-cover" id="stampPageLeftGrid">
-              <div class="stampbook-cover-icon"><i class="fa-solid fa-snowflake"></i></div>
-              <div class="stampbook-cover-title">สมุดสะสมแสตมป์</div>
-              <div class="stampbook-cover-name" id="coverName">——</div>
-              <div class="stampbook-cover-count" id="coverCount">0 แสตมป์</div>
-              <div class="stampbook-cover-hint">สะสมให้ครบทุกดวง เพื่อรับรางวัลพิเศษ</div>
-            </div>
+            <div class="stampbook-grid is-cover" id="stampPageLeftGrid"></div>
           </div>
-          
+
           <div class="stampbook-spine"></div>
-          
-          <!-- Right Page -->
           <div class="stampbook-page stampbook-page-right" id="stampPageRight">
-            <div class="stampbook-page-header" id="stampPageRightHeader">หน้า 1</div>
-            <div class="stampbook-grid" id="stampPageRightGrid">
-              <!-- 9 slots will be rendered by JavaScript -->
-            </div>
+            <div class="stampbook-page-header" id="stampPageRightHeader">สรุปการสะสม</div>
+            <div class="stampbook-grid" id="stampPageRightGrid"></div>
           </div>
         </div>
-        
+
         <div class="stampbook-nav">
-          <button class="btn btn-outline-primary btn-sm" id="prevPageBtn"><i class="fa-solid fa-chevron-left"></i> แผ่นก่อน</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="prevPageBtn"><i class="fa-solid fa-chevron-left"></i> แผ่นก่อน</button>
           <span class="stampbook-pageindicator" id="pageIndicator">แผ่นที่ 1 / 1</span>
-          <button class="btn btn-outline-primary btn-sm" id="nextPageBtn">แผ่นถัดไป <i class="fa-solid fa-chevron-right"></i></button>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="nextPageBtn">แผ่นถัดไป <i class="fa-solid fa-chevron-right"></i></button>
         </div>
       </div>
 
+      <!-- Stamp History -->
       <section class="card-magic mb-4" id="history">
-        <h2 class="card-header-magic h6 mb-0">ประวัติการได้รับแสตมป์</h2>
+        <div class="card-header-magic d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h6 mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left me-2"></i>ประวัติการได้รับแสตมป์</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <input type="search" class="form-control form-control-sm" id="historySearchInput" placeholder="ค้นหากิจกรรม..." style="width:170px;">
+            <select class="form-select form-select-sm" id="historyCategorySelect" style="width:150px;" aria-label="กรองประวัติตามหมวดหมู่">
+              <option value="">ทุกหมวดหมู่</option>
+            </select>
+          </div>
+        </div>
         <ul class="stamp-log" id="stampHistoryList" tabindex="0" aria-label="ประวัติการได้รับแสตมป์"></ul>
       </section>
 
       <!-- Redemption History -->
-      <div class="row g-4">
-        <div class="col-12">
-          <div class="card-magic mb-4">
-            <div class="card-header-magic"><i class="fa-solid fa-gift me-2"></i>ประวัติการแลกรางวัล</div>
-            <div class="table-responsive">
-              <table class="table align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th>รูป</th>
-                    <th>รางวัล</th>
-                    <th>วันที่</th>
-                    <th>แสตมป์ที่ใช้</th>
-                    <th>สถานะ</th>
-                    <th>รหัสของแลก</th>
-                  </tr>
-                </thead>
-                <tbody id="redemptionHistoryList">
-                  <tr><td colspan="6" class="text-center text-muted-light py-4">กำลังโหลด...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+      <div class="card-magic mb-4">
+        <div class="card-header-magic"><i class="fa-solid fa-gift me-2"></i>ประวัติการแลกรางวัล</div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>รูป</th>
+                <th>รางวัล</th>
+                <th>วันที่</th>
+                <th>แสตมป์ที่ใช้</th>
+                <th>สถานะ</th>
+                <th>รหัสของแลก</th>
+              </tr>
+            </thead>
+            <tbody id="redemptionHistoryList">
+              <tr><td colspan="6" class="text-center text-muted-light py-4">กำลังโหลด...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Rewards Shop -->
-      <div class="card-magic">
-        <div class="card-header-magic"><i class="fa-solid fa-shop me-2"></i>คลังของรางวัล</div>
+      <!-- Reward Store -->
+      <div class="card-magic" id="rewardsSection">
+        <div class="card-header-magic d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span><i class="fa-solid fa-shop me-2"></i>คลังของรางวัล</span>
+          <div class="btn-group btn-group-sm" id="rewardFilterGroup" role="group" aria-label="กรองรางวัล">
+            <button type="button" class="btn btn-magic-gold" data-filter="all">ทั้งหมด</button>
+            <button type="button" class="btn btn-magic-outline" data-filter="available">แลกได้ตอนนี้</button>
+          </div>
+        </div>
         <div class="p-3">
           <div class="row g-3" id="rewardsGrid">
             <div class="text-center text-muted-light py-4">กำลังโหลด...</div>
@@ -156,13 +169,13 @@
     <nav class="bottom-nav" aria-label="เมนูหลัก">
       <a href="#passportBook"><i class="fa-solid fa-user" aria-hidden="true"></i>ภาพรวม</a>
       <a href="#stampbook"><i class="fa-solid fa-book-open" aria-hidden="true"></i>สมุด</a>
-      <a href="#rewardsGrid"><i class="fa-solid fa-gift" aria-hidden="true"></i>รางวัล</a>
+      <a href="#rewardsSection"><i class="fa-solid fa-gift" aria-hidden="true"></i>รางวัล</a>
       <a href="#history"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติ</a>
     </nav>
     <div class="footer-magic">สมุดสะสมแสตมป์ · สำหรับพนักงาน · Bitwise Group</div>
   </div>
 
-  <!-- Redeem Modal -->
+  <!-- Redeem Confirmation Modal -->
   <div class="modal fade" id="redeemModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content" style="border-radius: var(--radius-md);">
@@ -172,8 +185,24 @@
         </div>
         <div class="modal-body" id="redeemModalBody"></div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
-          <button class="btn btn-magic-gold" id="confirmRedeemBtn">ยืนยันการแลก</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+          <button type="button" class="btn btn-magic-gold" id="confirmRedeemBtn">ยืนยันการแลก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stamp Detail Modal -->
+  <div class="modal fade" id="stampDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius: var(--radius-md);">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-stamp me-2"></i>รายละเอียดแสตมป์</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="stampDetailBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>
         </div>
       </div>
     </div>

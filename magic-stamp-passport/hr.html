@@ -3,129 +3,302 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ระบบสะสมแสตมป์พนักงาน</title>
+<title>ระบบผู้ดูแล | Magic Stamp Passport</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="admin">
-  <div class="sparkle-field" id="sparkleField"></div>
   <aside class="admin-side">
     <div class="admin-brand">
       <img src="images/logo-bitwise.png" alt="Bitwise Group" class="navbar-logo">
-      <span><i class="fa-solid fa-snowflake"></i> ระบบหลังบ้าน</span>
+      <div>
+        <div class="fw-bold" style="color:var(--primary-dark); font-size:0.98rem;">
+          <i class="fa-solid fa-stamp me-1" style="color:var(--primary-blue);"></i> ระบบผู้ดูแล
+        </div>
+        <div class="small text-muted-light" id="sidebarRoleLabel">กำลังโหลด...</div>
+      </div>
     </div>
-    <button type="button" class="btn" id="menuBtn" aria-controls="hrTabs" aria-expanded="false"><i class="fa-solid fa-bars" aria-hidden="true"></i> เมนู</button>
+    <button type="button" class="btn" id="menuBtn" aria-controls="hrTabs" aria-expanded="false"><i class="fa-solid fa-bars me-1" aria-hidden="true"></i> เมนู</button>
     <ul class="nav nav-pills flex-column admin-menu" id="hrTabs">
-        <li class="nav-item"><button class="nav-link active" data-tab="grant"><i class="fa-solid fa-stamp me-1"></i>ให้แสตมป์</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="history"><i class="fa-solid fa-clock-rotate-left me-1"></i>ประวัติ / ยกเลิก</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="search"><i class="fa-solid fa-magnifying-glass me-1"></i>ค้นหาพนักงาน</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="rewards"><i class="fa-solid fa-gifts me-1"></i>จัดการรางวัล</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="redemptions"><i class="fa-solid fa-list-check me-1"></i>คำขอแลกรางวัล</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="analytics"><i class="fa-solid fa-chart-line me-1"></i>วิเคราะห์ข้อมูล</button></li>
-      </ul>
-    <button class="btn admin-logout" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
+      <li class="nav-item"><button type="button" class="nav-link active" data-tab="grant"><i class="fa-solid fa-stamp me-2"></i><span>ให้แสตมป์</span></button></li>
+      <li class="nav-item"><button type="button" class="nav-link" data-tab="history"><i class="fa-solid fa-clock-rotate-left me-2"></i><span>ประวัติ / ยกเลิก</span></button></li>
+      <li class="nav-item"><button type="button" class="nav-link" data-tab="search"><i class="fa-solid fa-users-viewfinder me-2"></i><span>จัดการพนักงาน</span></button></li>
+      <li class="nav-item hr-only"><button type="button" class="nav-link" data-tab="activities"><i class="fa-solid fa-layer-group me-2"></i><span>หมวดหมู่ &amp; กิจกรรม</span></button></li>
+      <li class="nav-item hr-only"><button type="button" class="nav-link" data-tab="rewards"><i class="fa-solid fa-gifts me-2"></i><span>จัดการรางวัล</span></button></li>
+      <li class="nav-item hr-only">
+        <button type="button" class="nav-link d-flex align-items-center justify-content-between" data-tab="redemptions">
+          <span><i class="fa-solid fa-list-check me-2"></i>คำขอแลกรางวัล</span>
+          <span class="badge rounded-pill bg-warning text-dark d-none" id="pendingNavBadge">0</span>
+        </button>
+      </li>
+      <li class="nav-item hr-only"><button type="button" class="nav-link" data-tab="analytics"><i class="fa-solid fa-chart-pie me-2"></i><span>วิเคราะห์ข้อมูล</span></button></li>
+    </ul>
+    <button type="button" class="btn admin-logout" onclick="logout()"><i class="fa-solid fa-right-from-bracket me-1"></i> ออกจากระบบ</button>
   </aside>
+
   <div class="admin-main">
     <header class="admin-top">
-      <h1 id="pageTitle">ให้แสตมป์</h1>
-      <div class="admin-user"><i class="fa-solid fa-circle-user"></i> <span id="welcomeName"></span></div>
-    </header>
-    <main class="admin-content">
-      <div class="row g-3 mb-4" id="hrStatsRow">
-        <div class="col-12 col-sm-6 col-lg-3">
-          <div class="stat-tile"><i class="fa-solid fa-users kpi-icon"></i><div class="stat-value" id="statTotalEmployees">0</div><div class="stat-label">พนักงานทั้งหมด</div></div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-          <div class="stat-tile"><i class="fa-solid fa-stamp kpi-icon"></i><div class="stat-value" id="statTotalIssued">0</div><div class="stat-label">แสตมป์ที่แจกไปทั้งหมด</div></div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-          <div class="stat-tile"><i class="fa-solid fa-gift kpi-icon"></i><div class="stat-value" id="statTotalRedemptions">0</div><div class="stat-label">การแลกรางวัลทั้งหมด</div></div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-          <div class="stat-tile"><i class="fa-solid fa-hourglass-half kpi-icon"></i><div class="stat-value" id="statPendingRedemptions">0</div><div class="stat-label">รออนุมัติ</div></div>
-        </div>
+      <div>
+        <h1 id="pageTitle">ให้แสตมป์</h1>
+        <div class="small text-muted-light" id="pageSubtitle">มอบแสตมป์ทาคุจังแยกตามหมวดหมู่ให้พนักงาน</div>
       </div>
-      <!-- Grant Stamp Tab -->
-      <div class="tab-pane" id="tab-grant">
-        <div class="card-magic p-4" style="max-width:720px;">
-          <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-stamp me-2"></i>มอบแสตมป์ให้พนักงาน</div>
-          <div id="grantAlertBox"></div>
-          <form id="grantStampForm">
-            <div class="mb-3">
-              <label class="form-label fw-bold" for="grantIds">รหัสพนักงาน (หลายคนได้ คั่นด้วยบรรทัดใหม่ เว้นวรรค หรือจุลภาค)</label>
-              <textarea class="form-control form-control-magic" id="grantIds" rows="4" required></textarea>
-              <div class="input-group mt-2">
-                <select class="form-select" id="grantDept"><option value="">เลือกแผนก</option></select>
-                <button type="button" class="btn btn-magic-outline" id="addDeptBtn">เพิ่มทั้งแผนก</button>
-              </div>
-              <div class="form-text" id="grantPreview"></div>
-            </div>
-            <div class="mb-3">
-              <label class="form-label fw-bold">ชื่อกิจกรรม</label>
-              <input type="text" class="form-control form-control-magic" id="grantActivity" placeholder="เช่น เข้าร่วมอบรม 5ส" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label fw-bold">จำนวนแสตมป์</label>
-              <input type="number" min="1" step="1" class="form-control form-control-magic" id="grantAmount" value="1" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label fw-bold">หมายเหตุ</label>
-              <textarea class="form-control form-control-magic" id="grantRemark" rows="2"></textarea>
-            </div>
-            <button type="submit" class="btn btn-magic-gold w-100 py-2"><i class="fa-solid fa-stamp"></i> มอบแสตมป์</button>
-          </form>
+      <div class="admin-user-pill">
+        <i class="fa-solid fa-circle-user" style="color:var(--primary-blue);"></i>
+        <span id="welcomeName"></span>
+      </div>
+    </header>
+
+    <main class="admin-content">
+      <!-- Pending Alert Banner (HR Only) -->
+      <div class="pending-banner hr-only d-none mb-3" id="pendingActionBanner">
+        <div class="d-flex align-items-center gap-2">
+          <i class="fa-solid fa-bell text-warning fs-5"></i>
+          <span>มีคำขอแลกรางวัลรออนุมัติ <strong id="pendingBannerCount">0</strong> รายการ</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-magic-gold" id="jumpPendingBtn">ตรวจสอบทันที <i class="fa-solid fa-arrow-right ms-1"></i></button>
+      </div>
+
+      <!-- Compact KPI Strip (HR Only) -->
+      <div class="row g-2 mb-4 hr-only" id="hrStatsRow">
+        <div class="col-6 col-lg-3">
+          <div class="stat-tile stat-tile-compact"><i class="fa-solid fa-users kpi-icon"></i><div class="stat-value" id="statTotalEmployees">0</div><div class="stat-label">พนักงานทั้งหมด</div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="stat-tile stat-tile-compact"><i class="fa-solid fa-stamp kpi-icon"></i><div class="stat-value" id="statTotalIssued">0</div><div class="stat-label">แสตมป์ที่แจกทั้งหมด</div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="stat-tile stat-tile-compact"><i class="fa-solid fa-gift kpi-icon"></i><div class="stat-value" id="statTotalRedemptions">0</div><div class="stat-label">การแลกรางวัล</div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="stat-tile stat-tile-compact"><i class="fa-solid fa-hourglass-half kpi-icon"></i><div class="stat-value" id="statPendingRedemptions">0</div><div class="stat-label">รออนุมัติ</div></div>
         </div>
       </div>
 
+      <!-- TAB: GRANT STAMPS -->
+      <div class="tab-pane" id="tab-grant">
+        <div id="grantAlertBox"></div>
+        <form id="grantStampForm">
+          <div class="row g-4 align-items-start">
+            <!-- Left: Guided 3-step Form -->
+            <div class="col-lg-7">
+              <div class="card-magic p-4">
+                <div class="admin-step-head">
+                  <span class="admin-step-num">1</span>
+                  <div>
+                    <div class="fw-bold">เลือกหมวดหมู่แสตมป์</div>
+                    <div class="small text-muted-light">เลือกหมวดหมู่กิจกรรมที่พนักงานเข้าร่วม</div>
+                  </div>
+                </div>
+                <div class="grant-category-grid mb-4" id="grantCategoryPicker" role="radiogroup" aria-label="หมวดหมู่แสตมป์"></div>
+                <input type="hidden" id="grantCategoryId" required>
+
+                <div class="admin-step-head">
+                  <span class="admin-step-num">2</span>
+                  <div>
+                    <div class="fw-bold">ระบุกิจกรรมและจำนวนแสตมป์</div>
+                    <div class="small text-muted-light">เลือกจากกิจกรรมมาตรฐานหรือพิมพ์ชื่อกิจกรรมใหม่</div>
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-bold small" for="grantActivityPreset">กิจกรรมมาตรฐาน (ถ้ามี)</label>
+                  <select class="form-select form-control-magic" id="grantActivityPreset">
+                    <option value="">-- กำหนดชื่อกิจกรรมเองด้านล่าง --</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-bold small" for="grantActivity">ชื่อกิจกรรม <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control form-control-magic" id="grantActivity" placeholder="เช่น กิจกรรม Big Cleaning Day 5ส." required>
+                </div>
+                <div class="row g-3 mb-4">
+                  <div class="col-sm-6">
+                    <label class="form-label fw-bold small" for="grantAmount">จำนวนแสตมป์ <span class="text-danger">*</span></label>
+                    <input type="number" min="1" max="1000" step="1" class="form-control form-control-magic mb-2" id="grantAmount" value="1" required>
+                    <div class="quick-amt-bar" id="quickAmountBar" role="group" aria-label="เลือกจำนวนด่วน">
+                      <button type="button" class="btn btn-sm btn-magic-outline" data-amt="1">+1</button>
+                      <button type="button" class="btn btn-sm btn-magic-outline" data-amt="2">+2</button>
+                      <button type="button" class="btn btn-sm btn-magic-outline" data-amt="3">+3</button>
+                      <button type="button" class="btn btn-sm btn-magic-outline" data-amt="5">+5</button>
+                      <button type="button" class="btn btn-sm btn-magic-outline" data-amt="10">+10</button>
+                    </div>
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label fw-bold small" for="grantRemark">หมายเหตุ</label>
+                    <input type="text" class="form-control form-control-magic" id="grantRemark" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
+                  </div>
+                </div>
+
+                <div class="admin-step-head">
+                  <span class="admin-step-num">3</span>
+                  <div>
+                    <div class="fw-bold">เลือกพนักงานผู้รับแสตมป์</div>
+                    <div class="small text-muted-light">ค้นหาคลิกรายคน เพิ่มทั้งแผนก หรือวางรหัสหลายคน</div>
+                  </div>
+                </div>
+                <div class="mb-3 position-relative">
+                  <label class="form-label fw-bold small" for="grantEmpQuickSearch">ค้นหาและคลิกเพิ่มพนักงาน</label>
+                  <input type="search" class="form-control form-control-magic" id="grantEmpQuickSearch" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสพนักงานเพื่อคลิกเพิ่ม...">
+                  <div class="quick-emp-results d-none" id="grantEmpQuickResults"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-bold small" for="grantDept">หรือเพิ่มทั้งแผนก</label>
+                  <div class="input-group">
+                    <select class="form-select" id="grantDept" aria-label="เลือกแผนก"><option value="">เลือกแผนก</option></select>
+                    <button type="button" class="btn btn-magic-outline" id="addDeptBtn"><i class="fa-solid fa-user-plus me-1"></i> เพิ่มทั้งแผนก</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="form-label fw-bold small" for="grantIds">รหัสพนักงานทั้งหมด <span class="text-danger">*</span> <span class="fw-normal text-muted-light">(วางหลายรหัสได้ คั่นด้วย Enter เว้นวรรค หรือจุลภาค)</span></label>
+                  <textarea class="form-control form-control-magic" id="grantIds" rows="3" placeholder="เช่น 1001, 1002" required></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Live Stamp Preview & Selected Recipients Summary -->
+            <div class="col-lg-5">
+              <div class="card-magic p-4 sticky-admin-summary">
+                <div class="fw-bold mb-3" style="color:var(--primary-dark);">
+                  <i class="fa-solid fa-eye me-2"></i>ตัวอย่างแสตมป์ &amp; สรุปรายการ
+                </div>
+
+                <div class="grant-live-preview mb-3" id="grantStampPreviewCard"></div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-bold small" style="color:var(--primary-dark);">ผู้รับที่เลือก</span>
+                  <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none d-none" id="clearGrantIdsBtn">ล้างทั้งหมด</button>
+                </div>
+                <div id="grantPreview" class="mb-3">
+                  <div class="text-muted-light small p-3 text-center rounded-3 border" style="border-style:dashed!important;">
+                    ยังไม่ได้เลือกพนักงาน
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-magic-gold w-100 py-2 fw-bold">
+                  <i class="fa-solid fa-paper-plane me-1"></i> ยืนยันมอบแสตมป์
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB: GRANT HISTORY -->
       <div class="tab-pane d-none" id="tab-history">
         <div class="card-magic p-4">
-          <div class="card-header-magic px-0 pt-0">ประวัติการให้แสตมป์ (200 รายการล่าสุด)</div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="card-header-magic px-0 pt-0 mb-0 border-0"><i class="fa-solid fa-clock-rotate-left me-2"></i>ประวัติการให้แสตมป์ (200 รายการล่าสุด)</div>
+            <button type="button" class="btn btn-sm btn-magic-outline" id="refreshGrantsBtn"><i class="fa-solid fa-rotate me-1"></i> รีเฟรช</button>
+          </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle">
-              <thead><tr><th>วันที่</th><th>พนักงาน</th><th>กิจกรรม</th><th>จำนวน</th><th>ผู้ให้</th><th>การจัดการ</th></tr></thead>
+              <thead><tr><th>วันที่</th><th>หมวดหมู่</th><th>พนักงาน</th><th>กิจกรรม</th><th>จำนวน</th><th>ผู้ให้</th><th>การจัดการ</th></tr></thead>
               <tbody id="grantsBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- Search Tab -->
+      <!-- TAB: SEARCH & MANAGE EMPLOYEES -->
       <div class="tab-pane d-none" id="tab-search">
         <div class="card-magic p-4">
-          <div class="input-group mb-3">
-            <input type="text" class="form-control form-control-magic" id="searchInput" placeholder="ค้นหาด้วยรหัสพนักงานหรือชื่อ...">
-            <button class="btn btn-purple" id="searchBtn"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="card-header-magic px-0 pt-0 mb-0 border-0"><i class="fa-solid fa-users-gear me-2"></i>รายชื่อและข้อมูลพนักงาน</div>
+            <button type="button" class="btn btn-magic-gold btn-sm hr-only" id="newEmployeeBtn"><i class="fa-solid fa-user-plus me-1"></i> เพิ่มพนักงานใหม่</button>
           </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-7">
+              <div class="input-group">
+                <input type="text" class="form-control form-control-magic" id="searchInput" placeholder="ค้นหาด้วยรหัสพนักงาน ชื่อ หรือแผนก...">
+                <button type="button" class="btn btn-purple" id="searchBtn"><i class="fa-solid fa-magnifying-glass me-1"></i> ค้นหา</button>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <select class="form-select form-control-magic" id="searchDeptFilter" aria-label="กรองตามแผนก">
+                <option value="">ทุกแผนก</option>
+              </select>
+            </div>
+          </div>
+          <div class="small text-muted mb-2" id="searchSummaryText"></div>
           <div class="table-responsive">
             <table class="table table-hover align-middle">
-              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>ตำแหน่ง</th><th>แสตมป์สะสม</th></tr></thead>
-              <tbody id="searchResultsBody"><tr><td colspan="5" class="text-center text-muted py-3">พิมพ์คำค้นหาแล้วกดค้นหา</td></tr></tbody>
+              <thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>ตำแหน่ง</th><th>แสตมป์สะสม</th><th>สถานะ</th><th class="hr-only">การจัดการ</th></tr></thead>
+              <tbody id="searchResultsBody"><tr><td colspan="7" class="text-center text-muted py-3">กำลังโหลดรายชื่อพนักงาน...</td></tr></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- Rewards management Tab -->
-      <div class="tab-pane d-none" id="tab-rewards">
+      <!-- TAB: CATEGORIES & ACTIVITIES (HR ONLY) -->
+      <div class="tab-pane d-none hr-only" id="tab-activities">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <div class="card-magic p-4">
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-palette me-2"></i>หมวดหมู่แสตมป์ทั้งหมด</div>
+              <div id="categoriesList"></div>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <div class="card-magic p-4">
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-calendar-plus me-2"></i>เพิ่ม / อัปเดตกิจกรรมมาตรฐาน</div>
+              <form id="activityForm" class="mb-4">
+                <input type="hidden" id="actIdField">
+                <div class="row g-2 mb-2">
+                  <div class="col-sm-6">
+                    <label class="form-label fw-bold small" for="actCategoryField">หมวดหมู่</label>
+                    <select class="form-select form-control-magic" id="actCategoryField" required></select>
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label fw-bold small" for="actStampsField">จำนวนแสตมป์เริ่มต้น</label>
+                    <input type="number" min="1" max="1000" class="form-control form-control-magic" id="actStampsField" value="1" required>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <label class="form-label fw-bold small" for="actNameField">ชื่อกิจกรรม</label>
+                  <input type="text" class="form-control form-control-magic" id="actNameField" placeholder="เช่น อบรมความปลอดภัยประจำปี" required>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label fw-bold small" for="actDescField">คำอธิบาย</label>
+                  <input type="text" class="form-control form-control-magic" id="actDescField" placeholder="รายละเอียด (ถ้ามี)">
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-magic-gold flex-grow-1"><i class="fa-solid fa-floppy-disk me-1"></i> บันทึกกิจกรรม</button>
+                  <button type="button" class="btn btn-secondary d-none" id="actCancelEditBtn">ยกเลิกแก้ไข</button>
+                </div>
+              </form>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead><tr><th>หมวดหมู่</th><th>ชื่อกิจกรรม</th><th>แสตมป์</th><th>จัดการ</th></tr></thead>
+                  <tbody id="activitiesManageBody"><tr><td colspan="4" class="text-center text-muted py-3">ยังไม่มีกิจกรรมมาตรฐาน</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: REWARDS (HR ONLY) -->
+      <div class="tab-pane d-none hr-only" id="tab-rewards">
         <div class="card-magic p-4">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="card-header-magic px-0 pt-0 mb-0"><i class="fa-solid fa-gifts me-2"></i>จัดการรางวัล</div>
-            <button class="btn btn-magic-gold btn-sm" onclick="openRewardEditor(null)"><i class="fa-solid fa-plus"></i> เพิ่มรางวัลใหม่</button>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="card-header-magic px-0 pt-0 mb-0 border-0"><i class="fa-solid fa-gifts me-2"></i>จัดการรางวัล</div>
+            <button type="button" class="btn btn-magic-gold btn-sm" id="newRewardBtn"><i class="fa-solid fa-plus me-1"></i> เพิ่มรางวัลใหม่</button>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle">
-              <thead><tr><th>รูป</th><th>ชื่อรางวัล</th><th>ต้องการแสตมป์</th><th>คงเหลือ</th><th>รหัสของแลก</th><th>สถานะ</th><th></th></tr></thead>
+              <thead><tr><th>รูป</th><th>ชื่อรางวัล</th><th>ต้องการแสตมป์</th><th>คงเหลือ</th><th>รหัสของแลก</th><th>สถานะ</th><th>การจัดการ</th></tr></thead>
               <tbody id="rewardsManageBody"><tr><td colspan="7" class="text-center text-muted py-3">กำลังโหลด...</td></tr></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- Redemption management Tab -->
-      <div class="tab-pane d-none" id="tab-redemptions">
+      <!-- TAB: REDEMPTIONS (HR ONLY) -->
+      <div class="tab-pane d-none hr-only" id="tab-redemptions">
         <div class="card-magic p-4">
-          <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-list-check me-2"></i>คำขอแลกรางวัลทั้งหมด</div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="card-header-magic px-0 pt-0 mb-0 border-0"><i class="fa-solid fa-list-check me-2"></i>คำขอแลกรางวัล</div>
+            <div class="category-filter-bar" id="redemptionStatusBar" role="group" aria-label="กรองสถานะคำขอแลกรางวัล"></div>
+          </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle">
               <thead><tr><th>พนักงาน</th><th>รางวัล</th><th>วันที่</th><th>แสตมป์ที่ใช้</th><th>สถานะ</th><th>การจัดการ</th></tr></thead>
@@ -135,24 +308,30 @@
         </div>
       </div>
 
-      <!-- Analytics Tab -->
-      <div class="tab-pane d-none" id="tab-analytics">
+      <!-- TAB: ANALYTICS (HR ONLY) -->
+      <div class="tab-pane d-none hr-only" id="tab-analytics">
         <div class="row g-4">
-          <div class="col-lg-6">
+          <div class="col-12">
             <div class="card-magic p-4">
-              <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-ranking-star me-2"></i>พนักงานที่มีความกระตือรือร้นสูงสุด</div>
-              <ol id="topEmployeesList" class="ps-3 mb-0"></ol>
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-layer-group me-2"></i>สรุปการมอบแสตมป์แยกตามหมวดหมู่</div>
+              <div class="category-summary-grid" id="hrCategoryBreakdown"></div>
             </div>
           </div>
           <div class="col-lg-6">
-            <div class="card-magic p-4">
-              <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-fire me-2"></i>รางวัลยอดนิยม</div>
-              <ol id="topRewardsList" class="ps-3 mb-0"></ol>
+            <div class="card-magic p-4 h-100">
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-ranking-star me-2"></i>พนักงานที่มีความกระตือรือร้นสูงสุด</div>
+              <div id="topEmployeesList" class="ranked-list"></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card-magic p-4 h-100">
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-fire me-2"></i>รางวัลยอดนิยม</div>
+              <div id="topRewardsList" class="ranked-list"></div>
             </div>
           </div>
           <div class="col-12">
             <div class="card-magic p-4">
-              <div class="card-header-magic px-0 pt-0"><i class="fa-solid fa-calendar-days me-2"></i>สรุปกิจกรรมรายเดือน</div>
+              <div class="card-header-magic px-0 pt-0 mb-3"><i class="fa-solid fa-calendar-days me-2"></i>สรุปกิจกรรมรายเดือน</div>
               <div class="table-responsive">
                 <table class="table">
                   <thead><tr><th>เดือน</th><th>จำนวนแสตมป์ที่แจก</th><th>จำนวนกิจกรรม</th></tr></thead>
@@ -166,7 +345,78 @@
     </main>
   </div>
 
-  <!-- Reward editor modal -->
+  <!-- EMPLOYEE MODAL -->
+  <div class="modal fade" id="employeeModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content" style="border-radius: var(--radius-md);">
+        <div class="modal-header">
+          <h5 class="modal-title" id="employeeModalTitle">เพิ่มพนักงานใหม่</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="employeeForm">
+            <input type="hidden" id="empEditModeField">
+            <div class="mb-3">
+              <label class="form-label fw-bold" for="empIdField">รหัสพนักงาน <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-magic" id="empIdField" placeholder="เช่น 0105" required>
+              <div class="form-text" id="empIdHelp">รหัสพนักงานใช้สำหรับเข้าสู่ระบบและสะสมแสตมป์</div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-sm-3">
+                <label class="form-label fw-bold" for="empPrefixField">คำนำหน้า</label>
+                <input type="text" class="form-control form-control-magic" id="empPrefixField" placeholder="นาย/นาง/น.ส.">
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label fw-bold" for="empFirstNameField">ชื่อ</label>
+                <input type="text" class="form-control form-control-magic" id="empFirstNameField">
+              </div>
+              <div class="col-sm-5">
+                <label class="form-label fw-bold" for="empLastNameField">นามสกุล</label>
+                <input type="text" class="form-control form-control-magic" id="empLastNameField">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold" for="empFullNameField">ชื่อ-นามสกุล (ที่แสดงในระบบ) <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-magic" id="empFullNameField" placeholder="เช่น นายสมชาย ใจดี" required>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-sm-5">
+                <label class="form-label fw-bold" for="empDeptField">แผนก</label>
+                <input type="text" class="form-control form-control-magic" id="empDeptField" placeholder="เช่น Production">
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label fw-bold" for="empPositionField">ตำแหน่ง</label>
+                <input type="text" class="form-control form-control-magic" id="empPositionField" placeholder="เช่น Engineer">
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label fw-bold" for="empPlantField">Plant</label>
+                <input type="text" class="form-control form-control-magic" id="empPlantField" placeholder="เช่น B1">
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-sm-6">
+                <label class="form-label fw-bold" for="empStatusField">สถานะ</label>
+                <select class="form-select form-control-magic" id="empStatusField">
+                  <option value="Active">เปิดใช้งาน (Active)</option>
+                  <option value="Inactive">ปิดใช้งาน (Inactive)</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label fw-bold" for="empPinField">รหัส PIN <span class="fw-normal text-muted-light">(4–8 หลัก)</span></label>
+                <input type="password" inputmode="numeric" class="form-control form-control-magic" id="empPinField" placeholder="เว้นว่างได้ถ้ายังไม่ตั้ง">
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+          <button type="button" class="btn btn-magic-gold" id="saveEmployeeBtn">บันทึกข้อมูลพนักงาน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REWARD MODAL -->
   <div class="modal fade" id="rewardModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content" style="border-radius: var(--radius-md);">
@@ -177,14 +427,14 @@
         <div class="modal-body">
           <form id="rewardForm">
             <input type="hidden" id="rewardIdField">
-            <div class="mb-3"><label class="form-label fw-bold">ชื่อรางวัล</label><input class="form-control form-control-magic" id="rewardNameField" required></div>
-            <div class="mb-3"><label class="form-label fw-bold">คำอธิบาย</label><textarea class="form-control form-control-magic" id="rewardDescField" rows="2"></textarea></div>
+            <div class="mb-3"><label class="form-label fw-bold" for="rewardNameField">ชื่อรางวัล</label><input class="form-control form-control-magic" id="rewardNameField" required></div>
+            <div class="mb-3"><label class="form-label fw-bold" for="rewardDescField">คำอธิบาย</label><textarea class="form-control form-control-magic" id="rewardDescField" rows="2"></textarea></div>
             <div class="row g-2">
-              <div class="col-6"><label class="form-label fw-bold">แสตมป์ที่ใช้แลก</label><input type="number" min="1" step="1" class="form-control form-control-magic" id="rewardStampsField" required></div>
-              <div class="col-6"><label class="form-label fw-bold">จำนวนคงเหลือ</label><input type="number" min="0" step="1" class="form-control form-control-magic" id="rewardQtyField" required></div>
+              <div class="col-6"><label class="form-label fw-bold" for="rewardStampsField">แสตมป์ที่ใช้แลก</label><input type="number" min="1" step="1" class="form-control form-control-magic" id="rewardStampsField" required></div>
+              <div class="col-6"><label class="form-label fw-bold" for="rewardQtyField">จำนวนคงเหลือ</label><input type="number" min="0" step="1" class="form-control form-control-magic" id="rewardQtyField" required></div>
             </div>
             <div class="mb-3 mt-2">
-              <label class="form-label fw-bold">รหัสของแลก <span class="fw-normal text-muted-light">(ถ้ามี)</span></label>
+              <label class="form-label fw-bold" for="rewardCodeField">รหัสของแลก <span class="fw-normal text-muted-light">(ถ้ามี)</span></label>
               <input class="form-control form-control-magic" id="rewardCodeField" placeholder="เช่น 123456">
               <div class="form-text">รหัสนี้จะแสดงให้พนักงานเห็นในประวัติการแลกรางวัล หลังจาก HR อนุมัติคำขอแลกแล้วเท่านั้น</div>
             </div>
@@ -192,12 +442,12 @@
               <label class="form-label fw-bold" for="rewardFileField">อัปโหลดรูป</label>
               <input type="file" class="form-control mb-1" id="rewardFileField" accept="image/jpeg,image/png,image/webp">
               <div class="form-text mb-2" id="uploadStatus"></div>
-              <label class="form-label fw-bold">รูปภาพ</label>
+              <label class="form-label fw-bold" for="rewardImageField">รูปภาพ</label>
               <input class="form-control form-control-magic" id="rewardImageField"
                      placeholder="ชื่อไฟล์ใน images/rewards/ เช่น mug.jpg หรือวาง URL เต็ม">
-              <div class="form-text">ใส่แค่ชื่อไฟล์ถ้ารูปอยู่ในโฟลเดอร์ <code>images/rewards/</code> ของโปรเจกต์ หรือวาง URL เต็มก็ได้</div>
+              <div class="form-text">ใส่แค่ชื่อไฟล์ถ้ารูปอยู่ในโฟลเดอร์ <code>images/rewards/</code> หรือวาง URL เต็มก็ได้</div>
               <img id="rewardImagePreview" src="" alt="preview"
-                   style="display:none; width:90px; height:90px; object-fit:contain; border-radius:10px; margin-top:8px; border:1px solid var(--parchment-dark); background:var(--sky-1); padding:6px;">
+                   style="display:none; width:90px; height:90px; object-fit:contain; border-radius:10px; margin-top:8px; border:1px solid var(--sky-2); background:var(--sky-1); padding:6px;">
             </div>
             <div class="row g-2 mb-2">
               <div class="col-sm-6"><label class="form-label fw-bold" for="rewardStartField">วันเริ่ม</label><input type="date" class="form-control form-control-magic" id="rewardStartField"></div>
@@ -205,7 +455,7 @@
               <div class="form-text">เว้นว่างได้หากไม่จำกัดเวลา</div>
             </div>
             <div class="mb-1">
-              <label class="form-label fw-bold">สถานะ</label>
+              <label class="form-label fw-bold" for="rewardStatusField">สถานะ</label>
               <select class="form-select form-control-magic" id="rewardStatusField">
                 <option value="Active">เปิดใช้งาน</option>
                 <option value="Disabled">ปิดใช้งาน</option>
@@ -214,8 +464,8 @@
           </form>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
-          <button class="btn btn-magic-gold" id="saveRewardBtn">บันทึกรางวัล</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+          <button type="button" class="btn btn-magic-gold" id="saveRewardBtn">บันทึกรางวัล</button>
         </div>
       </div>
     </div>
@@ -226,9 +476,5 @@
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/hr.js"></script>
-  <script>
-    document.querySelectorAll('#hrTabs .nav-link').forEach(b =>
-      b.addEventListener('click', () => document.getElementById('pageTitle').textContent = b.textContent.trim()));
-  </script>
 </body>
 </html>

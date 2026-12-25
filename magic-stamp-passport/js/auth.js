@@ -10,45 +10,21 @@ const Session = {
   clear() { sessionStorage.removeItem(this.KEY); },
   requireEmployee() {
     const s = this.get();
-    if (!s || s.role !== 'employee') { window.location.href = 'login.html'; return null; }
+    if (!s || s.role !== 'employee' || !s.token) {
+      window.location.href = 'login.html';
+      return null;
+    }
     return s;
   },
   requireManager() {
     const s = this.get();
-    if (!s || s.role !== 'manager' || !s.token) { window.location.href = 'login.html'; return null; }
+    if (!s || s.role !== 'manager' || !s.token) {
+      window.location.href = 'login.html';
+      return null;
+    }
     return s;
   }
 };
-
-function _escAuth(str) {
-  return String(str === null || str === undefined ? '' : str)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-}
-
-function showLoading(msg) {
-  let el = document.getElementById('loadingOverlay');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'loadingOverlay';
-    el.className = 'loading-overlay';
-    el.innerHTML = `<div class="spinner-magic"></div><div id="loadingMsg"></div>`;
-    document.body.appendChild(el);
-  }
-  document.getElementById('loadingMsg').textContent = msg || 'กำลังโหลด...';
-  el.style.display = 'flex';
-}
-function hideLoading() {
-  const el = document.getElementById('loadingOverlay');
-  if (el) el.style.display = 'none';
-}
-
-// แทนที่เนื้อหาของกล่องแจ้งเตือน (ใช้กับกล่อง alert โดยเฉพาะ) — escape ข้อความเพื่อกัน XSS
-function showAlert(containerId, message, type = 'danger') {
-  const box = document.getElementById(containerId);
-  if (!box) { alert(message); return; }
-  box.innerHTML = `<div class="alert alert-${type} py-2 mb-3" role="alert">${_escAuth(message)}</div>`;
-}
 
 document.addEventListener('DOMContentLoaded', () => {
   const roleEmployeeBtn = document.getElementById('roleEmployeeBtn');
@@ -56,7 +32,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const employeeForm = document.getElementById('employeeLoginForm');
   const managerForm = document.getElementById('managerLoginForm');
 
-  if (!roleEmployeeBtn) return; // ไม่ใช่หน้า login
+  if (!roleEmployeeBtn) return;
+
+  try {
+    const notice = sessionStorage.getItem('msp_auth_notice');
+    if (notice) {
+      sessionStorage.removeItem('msp_auth_notice');
+      showAlert('authNoticeBox', notice, 'warning');
+    }
+  } catch (e) { /* ignore */ }
+
+  document.querySelectorAll('.toggle-pin-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.innerHTML = show ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+    });
+  });
 
   function setRole(role) {
     const isEmployee = role === 'employee';
@@ -74,17 +68,24 @@ document.addEventListener('DOMContentLoaded', () => {
   employeeForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const employeeId = document.getElementById('employeeIdInput').value.trim();
-    if (!employeeId) return;
+    const pin = document.getElementById('employeePinInput').value.trim();
+    if (!employeeId || !pin) return;
     const submitBtn = employeeForm.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
-    showLoading('กำลังตรวจสอบรหัสพนักงาน...');
+    showLoading('กำลังตรวจสอบรหัสพนักงานและ PIN...');
     try {
-      const employee = await API.loginEmployee(employeeId);
-      Session.save({ role: 'employee', employeeId: employee.EmployeeID, name: employee.FullName, token: employee.Token || '' });
+      const employee = await API.loginEmployee(employeeId, pin);
+      Session.save({
+        role: 'employee',
+        employeeId: employee.EmployeeID,
+        name: employee.FullName,
+        token: employee.Token || ''
+      });
       window.location.href = 'employee.html';
     } catch (err) {
       hideLoading();
       if (submitBtn) submitBtn.disabled = false;
+      document.getElementById('employeePinInput').value = '';
       showAlert('employeeAlertBox', err.message, 'danger');
     }
   });
@@ -119,7 +120,6 @@ document.addEventListener('DOMContentLoaded', () => {
 async function logout() {
   const s = Session.get();
   if (s && s.token) {
-    // ยกเลิก token ฝั่งเซิร์ฟเวอร์ (รอไม่เกิน 1.5 วินาที แล้วออกต่อ)
     try {
       await Promise.race([
         API.logoutManager(),
